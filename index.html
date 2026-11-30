@@ -99,6 +99,18 @@
 
 * { box-sizing: border-box; }
 
+/* The hidden attribute must win over author display rules.
+ *
+ * The browser's own [hidden] { display: none } is a user-agent rule, so any
+ * author rule that sets display beats it — and this page sets
+ * `.se-chapter { display: flex }`. Without this normalisation every chapter
+ * renders at once and the page looks duplicated end to end. The artifact host
+ * supplied an equivalent rule; a standalone page has to bring its own.
+ *
+ * The print block below deliberately overrides this with a more specific
+ * selector, so printing still expands every chapter. */
+[hidden] { display: none !important; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
