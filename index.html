@@ -1,0 +1,2709 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engineering a Super Agrobacterium</title>
+<meta name="description" content="A single broad-host-range Agrobacterium chassis: the build ladder, the statistics, and the design of the experiment that tests it.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Engineering a Super Agrobacterium">
+<meta property="og:description" content="A single broad-host-range Agrobacterium chassis: the build ladder, the statistics, and the design of the experiment that tests it.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>&#127793;</text></svg>">
+<style>
+/* Standalone replacement for the Artifact dashboard runtime's design tokens.
+   The page was authored against these names; nothing else about it changes. */
+:root {
+  --color-bg: #faf9f7;
+  --color-panel: #ffffff;
+  --color-fg: #1b1b19;
+  --color-fg-muted: #6c6b65;
+  --color-border-line: #e4e2dd;
+  --color-ok: #1a7f5a;
+  --color-warn: #a9700e;
+  --color-bad: #b23a2e;
+
+  --cds-text-secondary: #6c6b65;
+  --cds-border: #e4e2dd;
+  --cds-surface-popover: #ffffff;
+  --cds-shadow-popover: 0 6px 24px rgba(27, 27, 25, .14), 0 1px 3px rgba(27, 27, 25, .08);
+
+  --cds-chart-axis: #b8b5ae;
+  --cds-chart-grid: #ebe9e4;
+  --cds-chart-muted: #c9c6bf;
+  --cds-chart-reference: #8f8c85;
+
+  --cds-font-size-caption: .8125rem;
+  --cds-font-size-body: .9375rem;
+  --cds-font-size-heading: 1.1875rem;
+  --cds-font-size-title: 1.5rem;
+  --cds-font-weight-medium: 550;
+
+  --cds-gap-xs: 4px;
+  --cds-gap-sm: 8px;
+  --cds-gap-md: 14px;
+  --cds-gap-lg: 22px;
+  --cds-pad-xs: 6px;
+  --cds-pad-md: 14px;
+  --cds-pad-lg: 20px;
+  --cds-radius: 8px;
+
+  --cds-dur-slow: 320ms;
+  --cds-ease-out: cubic-bezier(.22, .61, .36, 1);
+
+  --font-anthropic-sans: ui-sans-serif, -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  --font-anthropic-serif: ui-serif, Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #1a1a18;
+    --color-panel: #242320;
+    --color-fg: #f3f1ed;
+    --color-fg-muted: #a5a29a;
+    --color-border-line: #36352f;
+    --color-ok: #52c294;
+    --color-warn: #e0a449;
+    --color-bad: #ea6f61;
+
+    --cds-text-secondary: #a5a29a;
+    --cds-border: #36352f;
+    --cds-surface-popover: #2b2a26;
+    --cds-shadow-popover: 0 6px 24px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
+
+    --cds-chart-axis: #55534c;
+    --cds-chart-grid: #2e2d29;
+    --cds-chart-muted: #4a4842;
+    --cds-chart-reference: #7d7a73;
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #1a1a18;
+  --color-panel: #242320;
+  --color-fg: #f3f1ed;
+  --color-fg-muted: #a5a29a;
+  --color-border-line: #36352f;
+  --color-ok: #52c294;
+  --color-warn: #e0a449;
+  --color-bad: #ea6f61;
+  --cds-text-secondary: #a5a29a;
+  --cds-border: #36352f;
+  --cds-surface-popover: #2b2a26;
+  --cds-shadow-popover: 0 6px 24px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
+  --cds-chart-axis: #55534c;
+  --cds-chart-grid: #2e2d29;
+  --cds-chart-muted: #4a4842;
+  --cds-chart-reference: #7d7a73;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-anthropic-sans);
+  font-size: var(--cds-font-size-body);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+code, pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .9em;
+}
+
+/* The runtime's loading placeholder. Drawings remove this class when they
+   render, so it only shows if a drawing never ran. */
+.dash-skeleton {
+  border-radius: var(--cds-radius);
+  background: linear-gradient(90deg, var(--color-panel) 25%, var(--color-border-line) 37%, var(--color-panel) 63%);
+  background-size: 400% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dash-skeleton { animation: dash-shimmer 1.4s ease-in-out infinite; }
+  @keyframes dash-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+}
+
+/* d3 axes: the generated elements use currentColor, so give SVGs a sane
+   inherited colour and tick typography. */
+svg { color: var(--cds-chart-axis); }
+svg text { font-family: var(--font-anthropic-sans); }
+.tick text { fill: var(--cds-text-secondary); font-size: 10px; }
+.tick line { stroke: var(--cds-chart-axis); }
+.domain { stroke: var(--cds-chart-axis); }
+
+/* Page shell: the artifact host centred and padded the content. The page's own
+   stylesheet sets .se-wrap's max-width and gap; these add only what was missing. */
+.se-wrap {
+  margin: 0 auto;
+  padding: 22px 16px 72px;
+}
+
+@media print {
+  .se-rail, .se-nav, .se-stepper { display: none !important; }
+  .se-chapter[hidden] { display: block !important; }
+  body { background: #fff; }
+}
+
+</style>
+<style>
+
+  /* Layout: a chaptered talk. Sticky chapter rail, one chapter visible at a time,
+     each chapter a stack of claim + evidence cards. */
+  .se-wrap { display: flex; flex-direction: column; gap: var(--cds-gap-lg); max-width: 1180px; }
+
+  .se-masthead { display: flex; flex-direction: column; gap: var(--cds-gap-xs); }
+  .se-course { font-size: var(--cds-font-size-caption); letter-spacing: .07em; text-transform: uppercase; color: var(--color-fg-muted); margin: 0; }
+  .se-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .se-sub { margin: 0; color: var(--color-fg-muted); max-width: 76ch; line-height: 1.5; }
+
+  .se-rail { position: sticky; top: 0; z-index: 5; background: var(--color-bg); border-bottom: 1px solid var(--color-border-line); display: flex; gap: 4px; overflow-x: auto; padding: var(--cds-pad-xs) 0; margin: 0; }
+  .se-rail button { appearance: none; background: transparent; border: 1px solid transparent; border-radius: var(--cds-radius); color: var(--color-fg-muted); font: inherit; font-size: var(--cds-font-size-caption); padding: 7px 11px; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+  .se-rail button:hover { color: var(--color-fg); }
+  .se-rail button[aria-current="true"] { background: var(--color-panel); border-color: var(--color-border-line); color: var(--color-fg); }
+  .se-rail b { font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium); opacity: .6; }
+  .se-rail button[aria-current="true"] b { opacity: 1; }
+
+  .se-chapter { display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+  .se-claim { display: flex; flex-direction: column; gap: var(--cds-gap-sm); max-width: 78ch; }
+  .se-step { font-size: var(--cds-font-size-caption); letter-spacing: .07em; text-transform: uppercase; color: var(--color-fg-muted); margin: 0; }
+  .se-h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .se-lede { margin: 0; line-height: 1.6; font-size: var(--cds-font-size-body); }
+  .se-p { margin: 0; line-height: 1.55; color: var(--color-fg-muted); max-width: 76ch; }
+  .se-p b, .se-lede b { color: var(--color-fg); font-variant-numeric: tabular-nums; }
+
+  .se-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--cds-gap-md); }
+  .se-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--cds-gap-md); }
+  .se-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-width: 0; }
+  .se-card-title { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
+  .se-card-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; line-height: 1.5; }
+  .se-tag { font-size: var(--cds-font-size-caption); letter-spacing: .06em; text-transform: uppercase; color: var(--color-fg-muted); margin: 0; }
+  .se-num { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: 0; line-height: 1.1; min-height: 1.1em; }
+  .se-ok { color: var(--color-ok); } .se-bad { color: var(--color-bad); } .se-warn { color: var(--color-warn); }
+  .se-list { margin: 0; padding-left: 1.1em; color: var(--color-fg-muted); line-height: 1.55; display: flex; flex-direction: column; gap: 6px; }
+  .se-list b { color: var(--color-fg); }
+  .se-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; margin: 0; }
+  .se-callout { border-left: 3px solid var(--color-warn); padding-left: var(--cds-pad-md); display: flex; flex-direction: column; gap: 6px; }
+  .se-callout.se-good { border-left-color: var(--color-ok); }
+
+  /* Stage picker */
+  .se-stages { display: flex; flex-wrap: wrap; gap: 6px; }
+  .se-stages button { appearance: none; background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); color: var(--color-fg-muted); font: inherit; font-size: var(--cds-font-size-caption); padding: 8px 12px; cursor: pointer; text-align: left; }
+  .se-stages button:hover { color: var(--color-fg); }
+  .se-stages button[aria-pressed="true"] { background: var(--color-panel); color: var(--color-fg); border-color: var(--color-fg-muted); }
+  .se-stage-body { display: grid; grid-template-columns: 1fr; gap: var(--cds-gap-sm); }
+  .se-gate { display: inline-flex; align-items: center; gap: 7px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .se-gate i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-ok); display: inline-block; }
+
+  .se-chart { position: relative; min-height: 230px; width: 100%; }
+  .se-chart svg { display: block; max-width: 100%; overflow: visible; }
+  .se-chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+  .se-chart .domain, .se-chart .tick line { stroke: var(--cds-chart-axis); }
+  .se-chart .se-grid line { stroke: var(--cds-chart-grid); }
+  .se-chart .se-grid .domain { display: none; }
+  .se-chart .se-ref { stroke: var(--cds-chart-reference); stroke-dasharray: 4 3; }
+  .se-multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: var(--cds-gap-md); }
+  .se-panel-title { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: 0 0 4px; }
+  .se-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-xs); }
+  .se-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .se-legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .se-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 8px 10px; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 2; color: var(--color-fg); }
+  .se-tip div { display: flex; align-items: center; gap: 6px; }
+  .se-tip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .se-tip-head { color: var(--cds-text-secondary); margin-bottom: 2px; }
+  .se-msg { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-md) 0; }
+
+  .se-table-wrap { overflow-x: auto; }
+  .se-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-body); }
+  .se-table th { text-align: left; font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-border-line); }
+  .se-table td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--color-border-line); }
+  .se-table td.num, .se-table th.num { text-align: right; }
+  .se-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--cds-font-size-caption); border: 1px solid currentColor; white-space: nowrap; }
+
+  .se-foot { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; }
+  .se-foot summary { cursor: pointer; color: var(--color-fg); }
+  .se-foot dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: var(--cds-gap-sm) 0 0; max-width: 90ch; }
+  .se-foot dt { font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+  .se-foot dd { margin: 0; }
+  @media (max-width: 560px) { .se-foot dl { grid-template-columns: 1fr; } }
+
+  /* References */
+  .se-refs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .se-refs > li { display: flex; flex-direction: column; gap: 3px; padding-left: 1.6em; position: relative; line-height: 1.5; }
+  .se-refs > li::before { content: counter(se-ref); counter-increment: se-ref; position: absolute; left: 0; top: 0; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; color: var(--color-fg-muted); }
+  .se-refs { counter-reset: se-ref; }
+  .se-cite { margin: 0; }
+  .se-cite em { font-style: italic; }
+  .se-cite a { color: var(--color-fg); text-decoration: underline; text-decoration-color: var(--color-border-line); text-underline-offset: 2px; overflow-wrap: anywhere; }
+  .se-cite a:hover { text-decoration-color: currentColor; }
+  .se-supports { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+  .se-supports b { color: var(--color-fg); }
+  .se-unverified { border-left: 3px solid var(--color-bad); padding-left: var(--cds-pad-md); display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+
+  /* Methods sheet */
+  .se-method { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; font-size: var(--cds-font-size-caption); line-height: 1.5; }
+  .se-method dt { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+  .se-method dd { margin: 0; color: var(--color-fg); min-width: 0; }
+  .se-method dd code { font-size: .95em; }
+  @media (max-width: 620px) { .se-method { grid-template-columns: 1fr; gap: 3px 0; } .se-method dd { margin-bottom: 7px; } }
+  .se-ms-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+  .se-ms-head h3 { margin: 0; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .se-ms-when { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+
+  /* Step chain diagrams */
+  .se-chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+  .se-chain-step { flex: 1 1 165px; min-width: 0; background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); display: flex; flex-direction: column; gap: 5px; border-top: 3px solid var(--color-border-line); }
+  .se-chain-step[data-h1="core"] { border-top-color: var(--color-ok); }
+  .se-chain-step[data-h1="convert"] { border-top-color: var(--color-warn); }
+  .se-chain-n { font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; color: var(--color-fg-muted); margin: 0; }
+  .se-chain-name { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: 0; line-height: 1.35; }
+  .se-chain-parts { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; line-height: 1.4; }
+  .se-chain-assay { font-size: var(--cds-font-size-caption); margin: 0; line-height: 1.4; padding-top: 4px; border-top: 1px dashed var(--color-border-line); color: var(--color-fg-muted); }
+  .se-chain-assay b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .se-chain-count { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 1.5rem; font-variant-numeric: tabular-nums; margin: 0; line-height: 1.1; }
+  .se-chain-arrow { align-self: center; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); flex: 0 0 auto; }
+  .se-key { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+  .se-key span { display: inline-flex; align-items: center; gap: 6px; }
+  .se-key i { width: 16px; height: 3px; border-radius: 2px; display: inline-block; }
+
+  /* Tool -> question -> consequence cards */
+  .se-tool { background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .se-tool code { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+  .se-tool-q { font-size: var(--cds-font-size-caption); margin: 0; line-height: 1.4; color: var(--color-fg); }
+  .se-tool-out { font-size: var(--cds-font-size-caption); margin: 0; line-height: 1.4; color: var(--color-fg-muted); padding-top: 4px; border-top: 1px dashed var(--color-border-line); }
+
+  /* 2x2 assay matrix */
+  .se-matrix { display: grid; grid-template-columns: max-content 1fr 1fr; gap: 1px; background: var(--color-border-line); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; font-size: var(--cds-font-size-caption); }
+  .se-matrix > * { background: var(--color-bg); padding: 10px 12px; margin: 0; min-width: 0; line-height: 1.45; }
+  .se-matrix .se-mx-head { background: var(--color-panel); font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+  .se-matrix .se-mx-side { background: var(--color-panel); color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .se-matrix .se-mx-side small { display: block; font-weight: 400; color: var(--color-fg-muted); }
+  .se-matrix b { font-weight: var(--cds-font-weight-medium); }
+  .se-matrix em { color: var(--color-fg-muted); font-style: normal; }
+  @media (max-width: 620px) {
+    .se-matrix { grid-template-columns: 1fr; }
+    .se-matrix .se-mx-head:first-of-type { display: none; }
+  }
+
+  /* Criterion -> downstream constraint */
+  .se-crit { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; font-size: var(--cds-font-size-caption); line-height: 1.45; align-items: baseline; }
+  .se-crit dt { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); white-space: nowrap; }
+  .se-crit dd { margin: 0; color: var(--color-fg-muted); min-width: 0; }
+  .se-crit dd b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  @media (max-width: 560px) { .se-crit { grid-template-columns: 1fr; gap: 2px 0; } .se-crit dd { margin-bottom: 8px; } }
+
+  /* Replication arithmetic */
+  .se-calc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-variant-numeric: tabular-nums; }
+  .se-calc-term { background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 8px 11px; text-align: center; min-width: 0; }
+  .se-calc-term b { display: block; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 1.3rem; line-height: 1.15; }
+  .se-calc-term span { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .se-calc-op { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .se-calc-term.se-total { border-color: var(--color-fg-muted); }
+
+  /* Build ladder */
+  .se-ladder { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
+  .se-rung { display: grid; grid-template-columns: 34px 1fr; gap: 0 12px; position: relative; padding-bottom: var(--cds-gap-md); }
+  .se-rung:last-child { padding-bottom: 0; }
+  .se-rung::before { content: ""; position: absolute; left: 16px; top: 26px; bottom: 0; width: 1px; background: var(--color-border-line); }
+  .se-rung:last-child::before { display: none; }
+  .se-rung-n { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--color-border-line); background: var(--color-bg); display: flex; align-items: center; justify-content: center; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; color: var(--color-fg-muted); margin: 0; z-index: 1; }
+  .se-rung[data-key="true"] .se-rung-n { border-color: var(--color-ok); color: var(--color-fg); }
+  .se-rung-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-bottom: 2px; }
+  .se-rung-name { margin: 0; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .se-rung-name span { font-weight: 400; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .se-rung-what { margin: 0; font-size: var(--cds-font-size-caption); line-height: 1.5; }
+  .se-rung-why { margin: 0; font-size: var(--cds-font-size-caption); line-height: 1.5; color: var(--color-fg-muted); }
+  .se-rung-why b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .se-rung-order { margin: 0; font-size: var(--cds-font-size-caption); line-height: 1.5; border-left: 2px solid var(--color-warn); padding-left: 9px; color: var(--color-fg); }
+
+  .se-before-after { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--cds-gap-md); align-items: start; }
+  .se-ba { background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .se-ba h4 { margin: 0; font-size: var(--cds-font-size-caption); letter-spacing: .05em; text-transform: uppercase; color: var(--color-fg-muted); }
+  .se-ba ul { margin: 0; padding-left: 1.05em; font-size: var(--cds-font-size-caption); line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
+  .se-ba .se-keep { color: var(--color-ok); }
+  .se-ba .se-cut { color: var(--color-bad); }
+
+  /* Interactive builder: stepper */
+  .se-stepper { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+  .se-stepper button { appearance: none; background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); color: var(--color-fg-muted); font: inherit; font-size: var(--cds-font-size-caption); padding: 8px 11px; cursor: pointer; display: flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; text-align: left; }
+  .se-stepper button:hover { color: var(--color-fg); }
+  .se-stepper button[aria-pressed="true"] { background: var(--color-panel); border-color: var(--color-fg-muted); color: var(--color-fg); }
+  .se-stepper button b { font-variant-numeric: tabular-nums; opacity: .55; flex: 0 0 auto; }
+  .se-stepper button[aria-pressed="true"] b { opacity: 1; }
+  .se-stepper button.se-done b { color: var(--color-ok); opacity: 1; }
+  .se-nav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .se-nav button { appearance: none; background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); color: var(--color-fg); font: inherit; font-size: var(--cds-font-size-caption); padding: 7px 13px; cursor: pointer; }
+  .se-nav button:disabled { color: var(--color-fg-muted); cursor: default; opacity: .55; }
+  .se-nav .se-nav-pos { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+
+  /* Genome schematic */
+  .se-genome { display: flex; flex-direction: column; gap: 10px; }
+  .se-replicon { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); }
+  .se-replicon[data-dim="true"] { opacity: .45; }
+  .se-rep-name { margin: 0; font-size: var(--cds-font-size-caption); letter-spacing: .05em; text-transform: uppercase; color: var(--color-fg-muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+  .se-rep-name em { text-transform: none; letter-spacing: 0; font-style: normal; color: var(--color-fg-muted); }
+  .se-feats { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .se-feat { font-size: var(--cds-font-size-caption); padding: 5px 9px; border-radius: 4px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); white-space: nowrap; }
+  .se-feat[data-s="machine"] { border-color: var(--color-ok); color: var(--color-ok); }
+  .se-feat[data-s="bad"] { border-color: var(--color-bad); color: var(--color-bad); }
+  .se-feat[data-s="off"] { text-decoration: line-through; color: var(--color-fg-muted); border-style: dashed; background: transparent; }
+  .se-feat[data-s="new"] { border-color: var(--color-fg); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ok) 25%, transparent); }
+  .se-feat[data-s="module"] { border-color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 12%, var(--color-panel)); }
+  .se-feat[data-s="empty"] { border-style: dashed; color: var(--color-fg-muted); background: transparent; }
+  .se-feat[data-s="blocked"] { border-color: var(--color-bad); border-style: dashed; color: var(--color-bad); background: transparent; }
+  .se-border { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; padding: 0 1px; }
+  .se-tdna { display: flex; align-items: center; gap: 5px; padding: 4px 6px; border: 1px dashed var(--color-fg-muted); border-radius: 5px; flex-wrap: wrap; }
+  .se-outcome { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); }
+  .se-outcome[data-s="bad"] { border-left: 3px solid var(--color-bad); }
+  .se-outcome[data-s="good"] { border-left: 3px solid var(--color-ok); }
+  .se-outcome[data-s="blocked"] { border-left: 3px solid var(--color-warn); }
+  .se-outcome p { margin: 0; font-size: var(--cds-font-size-caption); line-height: 1.5; }
+  .se-outcome .se-oc-head { font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+  .se-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .se-chip { font-size: var(--cds-font-size-caption); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--color-border-line); color: var(--color-fg-muted); }
+  .se-chip[data-s="on"] { border-color: var(--color-ok); color: var(--color-ok); }
+  .se-chip[data-s="warn"] { border-color: var(--color-warn); color: var(--color-warn); }
+  @media (prefers-reduced-motion: no-preference) {
+    .se-feat { transition: border-color var(--cds-dur-slow) var(--cds-ease-out), color var(--cds-dur-slow) var(--cds-ease-out), background var(--cds-dur-slow) var(--cds-ease-out); }
+  }
+
+  /* Cell-level view */
+  .se-cell { position: relative; width: 100%; }
+  .se-cell svg { display: block; max-width: 100%; overflow: visible; }
+  .se-cell text { fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
+  .se-cell .se-cell-label { fill: var(--color-fg-muted); letter-spacing: .05em; text-transform: uppercase; }
+  .se-cell .se-arc { cursor: default; }
+  .se-cell-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+  .se-cell-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .se-cell-legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .se-strand-anim { animation: se-flow 1.4s linear infinite; }
+    @keyframes se-flow { to { stroke-dashoffset: -12; } }
+  }
+
+  /* DNA edit comparison */
+  .se-dna { position: relative; width: 100%; }
+  .se-dna svg { display: block; max-width: 100%; overflow: visible; }
+  .se-dna text { font-family: var(--font-anthropic-sans); }
+  .se-dna .se-base { font-variant-numeric: tabular-nums; }
+  .se-codon-table { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 6px; margin: 0; }
+  .se-codon { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 8px 10px; background: var(--color-bg); font-size: var(--cds-font-size-caption); }
+  .se-codon b { display: block; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 1.05rem; letter-spacing: .06em; }
+  .se-codon b i { font-style: normal; color: var(--color-bad); }
+  .se-codon b u { text-decoration: none; color: var(--color-ok); }
+  .se-codon span { color: var(--color-fg-muted); }
+
+  @media print {
+    .se-rail, .se-stages { display: none; }
+    .se-chapter { break-before: page; }
+    .se-chapter:first-of-type { break-before: auto; }
+  }
+
+</style>
+</head>
+<body>
+<div class="se-wrap">
+  <header class="se-masthead" id="top">
+    <p class="se-course">433 BIO · project design · Goralogia, Willig &amp; Strauss 2025, The Plant Journal 121:e70015</p>
+    <h1 class="se-title">Engineering a single broad-host-range “super” Agrobacterium</h1>
+    <p class="se-sub" data-read lang="en">One disarmed chassis, stacked with every known transformation-enhancing module, tested for germline-competent events across eight taxonomically diverse species. Click a chapter, or use the arrow keys. Charts respond to the pointer.</p>
+  </header>
+
+  <nav class="se-rail" id="rail" aria-label="Chapters">
+    <button type="button" data-go="ch-problem"><b>01</b> The bottleneck</button>
+    <button type="button" data-go="ch-hypothesis"><b>02</b> Hypothesis</button>
+    <button type="button" data-go="ch-pipeline"><b>03</b> Pipeline</button>
+    <button type="button" data-go="ch-chassis"><b>04</b> Building the chassis</button>
+    <button type="button" data-go="ch-power"><b>05</b> Power problem</button>
+    <button type="button" data-go="ch-fix"><b>06</b> Corrected design</button>
+    <button type="button" data-go="ch-ask"><b>07</b> Resources &amp; ask</button>
+    <button type="button" data-go="ch-methods"><b>08</b> Methods sheet</button>
+    <button type="button" data-go="ch-refs"><b>09</b> References</button>
+  </nav>
+
+  <!-- 01 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-problem">
+    <div class="se-claim">
+      <p class="se-step">Chapter 01 · the bottleneck</p>
+      <h2 class="se-h2">Transformation is the rate-limiting step in plant biology</h2>
+      <p class="se-lede">Agrobacterium is still the best route into a plant. The strains doing that work have barely changed since the 1990s.</p>
+    </div>
+    <div class="se-grid3">
+      <div class="se-card">
+        <p class="se-num se-bad">&lt;&thinsp;0.1%</p>
+        <p class="se-card-sub">of the world's 370,000+ higher plant species can be genetically modified today.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-num">1990s</p>
+        <p class="se-card-sub">vintage of the disarmed strains and protocols still in routine use.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-num">3 <span style="font-size:60%; color:var(--color-fg-muted)">of 350+</span></p>
+        <p class="se-card-sub">sequenced wild strains sampled by the common lab strains. The rest is unexplored.</p>
+      </div>
+    </div>
+    <div class="se-claim">
+      <h3 class="se-card-title">Four advances matured independently. Each is published; the combination is not.</h3>
+    </div>
+    <div class="se-grid2">
+      <div class="se-card">
+        <p class="se-tag">01 · Germplasm</p>
+        <p class="se-card-title">Wild diversity</p>
+        <p class="se-card-sub">350+ sequenced strains, 11 Ti and 3 Ri clades.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">02 · Tools</p>
+        <p class="se-card-title">Fast domestication</p>
+        <p class="se-card-sub">Disarm a wild strain in weeks, not years.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">03 · Parts</p>
+        <p class="se-card-title">Enhancing modules</p>
+        <p class="se-card-sub">Extra vir, defense-hormone catabolism, PAMP evasion, borrowed T3SS.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">04 · Regeneration</p>
+        <p class="se-card-title">Morphogens</p>
+        <p class="se-card-sub">WUS, BBM, GRF-GIF, rol genes, root-to-shoot routes.</p>
+      </div>
+    </div>
+    <div class="se-callout se-good">
+      <p class="se-card-title">The proposition</p>
+      <p class="se-p">Build one strain, not one protocol per species.</p>
+    </div>
+  </section>
+
+  <!-- 02 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-hypothesis" hidden>
+    <div class="se-claim">
+      <p class="se-step">Chapter 02 · the hypothesis</p>
+      <h2 class="se-h2">H1 — one chassis, many hosts</h2>
+      <p class="se-lede">The enhancing modules work through host-general mechanisms, so their effects should be largely additive. One maximally stacked strain will match or beat the best species-specific strain in most species.</p>
+      <p class="se-p">Host-general mechanisms: vir regulon output · defense-hormone catabolism · PAMP evasion · effector-mediated immune suppression · T-DNA dosage</p>
+    </div>
+    <div class="se-grid2">
+      <div class="se-card">
+        <p class="se-card-title">Why take H1</p>
+        <p class="se-card-sub">It is the claim that would change practice. A strain panel plus a lookup table is the safer result and the weaker paper.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-card-title">Held in reserve</p>
+        <p class="se-card-sub">Stage C measures module-by-species interaction anyway. If H1 fails, that dataset is the alternative paper, not a null result.</p>
+      </div>
+    </div>
+    <div class="se-claim">
+      <h3 class="se-card-title">Three independent ways H1 can fail</h3>
+      <p class="se-p">Each has its own endpoint, so a failure says where the idea broke.</p>
+    </div>
+    <div class="se-grid3">
+      <div class="se-card">
+        <p class="se-tag">P1 · Additivity</p>
+        <p class="se-card-sub">Main effects beat module×species interaction, variance ratio above 3:1.</p>
+        <p class="se-note se-bad">Fails → mechanisms are not host-general</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">P2 · Breadth</p>
+        <p class="se-card-sub">Non-inferior in 8 of 8 species, superior in 6 of 8.</p>
+        <p class="se-note se-warn">Fails with P1 holding → keep stacking</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">P3 · Conversion</p>
+        <p class="se-card-sub">Gains survive transient → stable, single-copy, fertile events in 4+ species.</p>
+        <p class="se-note se-bad">Fails → a delivery paper, not a strain</p>
+      </div>
+    </div>
+    <div class="se-card" id="card-chain">
+      <p class="se-card-title">The mechanism chain — six steps a germline event has to clear</p>
+      <p class="se-card-sub">H1 claims the middle three act on the <em>step</em>, not on the species. So this chain is also the list of places H1 can break: P1 tests steps 2–4, P3 tests the jump from 4 to 6.</p>
+      <div class="se-chain">
+        <div class="se-chain-step">
+          <p class="se-chain-n">01</p>
+          <p class="se-chain-name">Chassis &amp; recognition</p>
+          <p class="se-chain-parts">Biovar / clade choice, EF-Tu epitope, Δ<em>tzs</em>, restriction systems</p>
+          <p class="se-chain-assay"><b>Reads out as</b> delivery and necrosis, Stage A</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step" data-h1="core">
+          <p class="se-chain-n">02</p>
+          <p class="se-chain-name">Attachment &amp; vir induction</p>
+          <p class="se-chain-parts">virG N54D, extra virB / virE, VirE3</p>
+          <p class="se-chain-assay"><b>Reads out as</b> RT-qPCR of vir induction</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step" data-h1="core">
+          <p class="se-chain-n">03</p>
+          <p class="se-chain-name">Defense suppression</p>
+          <p class="se-chain-parts"><em>nahG</em> salicylate catabolism, T3SS effectors, PAMP evasion</p>
+          <p class="se-chain-assay"><b>Reads out as</b> DAB and aniline blue staining</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step" data-h1="core">
+          <p class="se-chain-n">04</p>
+          <p class="se-chain-name">T-DNA transfer &amp; integration</p>
+          <p class="se-chain-parts">T-DNA dosage, border fidelity</p>
+          <p class="se-chain-assay"><b>Reads out as</b> ddPCR copy number, long reads</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step" data-h1="convert">
+          <p class="se-chain-n">05</p>
+          <p class="se-chain-name">Regeneration</p>
+          <p class="se-chain-parts">WUS2 / BBM, GRF-GIF, inducible WOX5, <em>rol</em> genes — on the T-DNA</p>
+          <p class="se-chain-assay"><b>Reads out as</b> shoots per explant</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step" data-h1="convert">
+          <p class="se-chain-n">06</p>
+          <p class="se-chain-name">Germline event</p>
+          <p class="se-chain-parts">Fertile, single-copy T1</p>
+          <p class="se-chain-assay"><b>Reads out as</b> T1 segregation</p>
+        </div>
+      </div>
+      <p class="se-key">
+        <span><i style="background: var(--color-ok)"></i>H1 claims step-general, not species-specific — tested by P1</span>
+        <span><i style="background: var(--color-warn)"></i>Conversion to a real plant — tested by P3</span>
+        <span><i style="background: var(--color-border-line)"></i>Chassis choice, settled in Stage A</span>
+      </p>
+    </div>
+    <div class="se-card" id="card-host">
+      <div class="se-callout">
+        <p class="se-card-title">The honest risk</p>
+        <p class="se-p">Every enhancement tested so far has been host-dependent. This is the strongest argument against H1, and the reason the design measures interaction even while testing additivity.</p>
+      </div>
+      <p class="se-card-title">And the original Stage E design could not have told the difference</p>
+      <p class="se-card-sub">Mean effect 2×, 1% baseline. The x-axis is how much the true effect varies between species: 0 means perfectly additive (H1 holds), 0.75 means strongly host-dependent (H1 fails). Power stays near zero across the whole range, so the experiment as written returns the same answer either way.</p>
+      <div class="se-chart dash-skeleton" id="chart-host" data-draw="host" data-source="host_dependence"></div>
+    </div>
+  </section>
+
+  <!-- 03 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-pipeline" hidden>
+    <div class="se-claim">
+      <p class="se-step">Chapter 03 · the plan</p>
+      <h2 class="se-h2">A gated pipeline, six stages, four years</h2>
+      <p class="se-lede">Every gate can stop the project cheaply. Stage B is the expensive one, so Stage A exists to avoid domesticating a strain that was never going to win.</p>
+    </div>
+    <div class="se-card" id="card-funnel">
+      <p class="se-card-title">What each gate narrows</p>
+      <p class="se-card-sub">Material flow through the pipeline. Stage A throws away the most, which is the point: it is cheap, and Stage B is not.</p>
+      <div class="se-chain">
+        <div class="se-chain-step">
+          <p class="se-chain-count">350+</p>
+          <p class="se-chain-name">wild genomes</p>
+          <p class="se-chain-assay">Dry screen, Stage A round 1</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step">
+          <p class="se-chain-count">24</p>
+          <p class="se-chain-name">armed candidates</p>
+          <p class="se-chain-assay">Wet, 8 species, blind — Stage A round 2</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step" data-h1="core">
+          <p class="se-chain-count">1 <span style="font-size:55%; color:var(--color-fg-muted)">+ 1 backup</span></p>
+          <p class="se-chain-name">chassis crowned</p>
+          <p class="se-chain-assay">Irreversible choice. Build ladder, Stage B</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step">
+          <p class="se-chain-count">16</p>
+          <p class="se-chain-name">factorial strains</p>
+          <p class="se-chain-assay">Resolution-IV 2⁵ over five module classes, Stage C</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step" data-h1="core">
+          <p class="se-chain-count">1</p>
+          <p class="se-chain-name">stacked chassis</p>
+          <p class="se-chain-assay">Plus morphogen T-DNA from Stage D</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">→</span>
+        <div class="se-chain-step" data-h1="convert">
+          <p class="se-chain-count">192</p>
+          <p class="se-chain-name">paired runs</p>
+          <p class="se-chain-assay">8 species × 2 arms × 12 runs — Stage E</p>
+        </div>
+      </div>
+    </div>
+    <div class="se-card" id="card-timeline">
+      <p class="se-card-title">Four years. Stage B is the long pole; C and D overlap it deliberately</p>
+      <p class="se-card-sub">Permits run first, because Stage A round 2 uses armed strains. Hover a bar for its months and gate.</p>
+      <div class="se-chart dash-skeleton" id="chart-timeline" data-draw="timeline" data-source="timeline" style="min-height: 210px"></div>
+    </div>
+    <p class="se-p">Pick a stage for what it does and what it has to clear.</p>
+    <div class="se-stages" id="stages" role="group" aria-label="Pipeline stages">
+      <button type="button" data-stage="s0">Stage 0 · Scorecard</button>
+      <button type="button" data-stage="sa">Stage A · Tournament</button>
+      <button type="button" data-stage="sb">Stage B · Build ladder</button>
+      <button type="button" data-stage="sc">Stage C · Stacking</button>
+      <button type="button" data-stage="sd">Stage D · Regeneration</button>
+      <button type="button" data-stage="se">Stage E · Universality</button>
+    </div>
+    <div class="se-stage-body">
+      <div class="se-card" data-stage-panel="s0">
+        <p class="se-tag">Stage 0 · before any bench work</p>
+        <p class="se-card-title">Scorecard, fixed in writing</p>
+        <p class="se-card-sub">Species panel, six separate metrics and reporters, pre-registered. The power simulation belongs here, not at Stage E — it is what sizes the greenhouse and culture room for the whole project.</p>
+        <p class="se-gate"><i></i>Gate: pre-registered</p>
+      </div>
+      <div class="se-card" data-stage-panel="sa" hidden>
+        <p class="se-tag">Stage A · months 1 to 10</p>
+        <p class="se-card-title">Chassis coronation: an elimination tournament</p>
+        <ul class="se-list">
+          <li><b>Round 1, dry, 3 months.</b> 350+ assemblies down to 24 candidates, sampled across biovars 1, 2 and 3 plus Ensifer and Ochrobactrum. Scored on vir allele divergence, EF-Tu epitope, tzs status, native resistance, restriction systems.</li>
+          <li><b>Round 2, wet, 5 months.</b> All 24, still armed, across the 8-species panel. Delivery and necrosis scored blind. Randomised blocks by plate and day, 6 replicates, 3 independent runs — about 1,000 data points.</li>
+          <li><b>Round 3, head to head, 2 months.</b> Top 6 strains, expanded replication, delivery kinetics, tractability pilot. A strain that wins but resists electroporation and conjugation is eliminated here.</li>
+        </ul>
+        <p class="se-card-sub">The chassis choice is irreversible, so it gets a tournament rather than a screen.</p>
+        <p class="se-gate"><i></i>Gate: one chassis crowned, plus one designated backup carried in parallel</p>
+      </div>
+      <div class="se-card" data-stage-panel="sb" hidden>
+        <p class="se-tag">Stage B · months 10 to 30</p>
+        <p class="se-card-title">The build ladder: order is load-bearing</p>
+        <p class="se-card-sub">Disarm, landing pad, <em>thyA</em>, modules, <em>recA</em> — in that order, resequenced at each step.</p>
+        <div class="se-callout">
+          <p class="se-p">This is the stage everything else depends on, and the one that can fail quietly. <b>Chapter 04 covers it in full</b> — what each rung does, why it is in that position, which tool does it and what the fallback is.</p>
+        </div>
+        <p class="se-gate"><i></i>Gate: clean genome per version</p>
+      </div>
+      <div class="se-card" data-stage-panel="sc" hidden>
+        <p class="se-tag">Stage C · months 18 to 34</p>
+        <p class="se-card-title">Five module classes, stacked by design of experiments</p>
+        <p class="se-card-sub"><b>Why a factorial, not one at a time.</b> A resolution-IV 2⁵ design is 16 strains instead of 32, and estimates all five main effects plus all ten two-factor interactions. The modules overlap mechanistically — nahG and the T3SS both suppress salicylate-linked defense — so one-at-a-time testing double-counts and cannot see antagonism.</p>
+        <div class="se-callout">
+          <p class="se-card-title">The constraint nobody plans for</p>
+          <p class="se-p">Five modules will exhaust the compatible replicons and antibiotics long before the biology runs out. Everything stable goes into the chromosome at pgl/picA or onto the disarmed vir plasmid, using recyclable markers — four cycles, which is exactly what the build needs with no margin.</p>
+        </div>
+        <p class="se-gate"><i></i>Gate: 2× delivery, no added necrosis</p>
+      </div>
+      <div class="se-card" data-stage-panel="sd" hidden>
+        <p class="se-tag">Stage D · months 24 to 40, in parallel</p>
+        <p class="se-card-title">Regeneration is a separate bottleneck</p>
+        <ul class="se-list">
+          <li><b>Morphogen set, carried on the T-DNA.</b> WUS2 and BBM, a GRF-GIF chimera, ipt, and inducible WOX5 — which lifted apple regeneration from about 2% to 20%.</li>
+          <li><b>The novel sub-aim: rol genes as morphogens.</b> Ri rol genes in a disarmed background, flanked for recombinase excision, so the trait stays and the morphogens leave.</li>
+          <li><b>Three delivery routes.</b> Cut-dip-budding where mature root tissue regenerates; hairy-root-to-shoot for citrus and kiwifruit; culture otherwise.</li>
+        </ul>
+        <div class="se-callout">
+          <p class="se-p"><b>Mandatory control:</b> empty vector carrying rol genes but no trait gene, in every species. rol effects on development are strong enough to be misread as transgene phenotype.</p>
+        </div>
+        <p class="se-card-sub">This is the one place species-specificity is acceptable under H1 — the T-DNA is cargo, not chassis.</p>
+        <p class="se-gate"><i></i>Gate: fertile, normal T1 plants</p>
+      </div>
+      <div class="se-card" data-stage-panel="se" hidden>
+        <p class="se-tag">Stage E · months 36 to 46</p>
+        <p class="se-card-title">The universality test, pre-specified</p>
+        <p class="se-card-sub"><b>Universality index:</b> the fraction of panel species in which the chassis is non-inferior to that species' best available benchmark, at a declared 20% margin. Success — index 1.0 with superiority in 6 or more of 8. Partial — 0.75 or better with superiority in 4 or more. Pivot trigger — below 0.5, the interaction dataset becomes the primary result.</p>
+        <p class="se-card-sub"><b>Benchmarks, named in advance:</b> EHA105, AGL-1, LBA4404 with ternary helper, K599, AS109, 1D1416 — whichever is genuinely best for each species, run contemporaneously, never against historical data.</p>
+        <p class="se-card-sub"><b>Design requirements:</b> strains coded and blinded to the scorer. Two sites, two operators, reciprocal exchange written into the collaboration. Negative binomial mixed models, not ANOVA on percentages.</p>
+        <div class="se-callout se-good">
+          <p class="se-p">Declaring the pivot trigger in advance is what makes this honest rather than a search for a favourable framing afterwards.</p>
+        </div>
+        <p class="se-gate"><i></i>Gate: universality index</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-chassis" hidden>
+    <div class="se-claim">
+      <p class="se-step">Chapter 04 · building the chassis · Stage B, months 10–30</p>
+      <h2 class="se-h2">Turning a plant pathogen into a delivery vehicle</h2>
+      <p class="se-lede">A wild Agrobacterium is already a genetic engineer. It injects a piece of its own DNA into a plant cell, and that DNA instructs the plant to grow a tumour that feeds the bacterium. Stage B keeps the injection system and throws away the disease.</p>
+    </div>
+
+    <div class="se-card" id="card-disarm">
+      <p class="se-card-title">The one fact the whole field rests on</p>
+      <p class="se-p">Two separate parts do the infection. The <b>cargo</b> is a stretch of DNA called the T-DNA, carrying the genes that make the tumour. The <b>machine</b> is a set of genes called <em>vir</em> that build the injection apparatus. The machine does not inspect the cargo: it grabs whatever sits between two short “border” sequences and injects that. So if you delete the tumour genes and keep the machine, you have a system that will deliver <em>any</em> DNA you place between those borders.</p>
+      <div class="se-before-after">
+        <div class="se-ba">
+          <h4>Wild strain — causes crown gall</h4>
+          <ul>
+            <li class="se-cut"><b>Cut:</b> auxin and cytokinin biosynthesis genes → the tumour</li>
+            <li class="se-cut"><b>Cut:</b> opine synthesis → feeds the bacterium</li>
+            <li class="se-keep"><b>Keep:</b> <em>vir</em> genes → the injection machine</li>
+            <li class="se-keep"><b>Keep:</b> the two border repeats → the only thing needed to mobilise cargo</li>
+          </ul>
+        </div>
+        <div class="se-ba">
+          <h4>Disarmed chassis — delivers, no disease</h4>
+          <ul>
+            <li>Injection machine intact, acting <em>in trans</em> — it works on cargo supplied separately</li>
+            <li>Your genes ride between the borders, on a separate plasmid</li>
+            <li>No tumour, no opines, no disease</li>
+            <li>This is step 1 of five. The next four make it <em>better</em>, not just harmless</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="se-claim">
+      <h3 class="se-card-title">Build it yourself — step through the five rungs</h3>
+      <p class="se-p">The schematic below is the bacterium's DNA. Click a rung, or use Next, and watch what changes.</p>
+    </div>
+
+    <div class="se-card" id="card-builder">
+      <div class="se-stepper" id="builder-steps" role="group" aria-label="Build steps">
+        <button type="button" data-step="0"><b>0</b> Wild strain</button>
+        <button type="button" data-step="1"><b>1</b> Disarm</button>
+        <button type="button" data-step="2"><b>2</b> Landing pad</button>
+        <button type="button" data-step="3"><b>3</b> <em>thyA</em> out</button>
+        <button type="button" data-step="4"><b>4</b> Modules in</button>
+        <button type="button" data-step="5"><b>5</b> <em>recA</em> out</button>
+      </div>
+
+      <div class="se-cell dash-skeleton" id="chart-cell" data-draw="cell" style="min-height: 260px"></div>
+      <p class="se-cell-legend">
+        <span><i style="background: var(--color-ok)"></i>Kept — the delivery machine and our parts</span>
+        <span><i style="background: var(--color-bad)"></i>Removed — the disease genes</span>
+        <span><i style="background: var(--cds-chart-muted)"></i>Rest of the DNA</span>
+        <span>Point at any coloured band to name it.</span>
+      </p>
+      <p class="se-card-sub">Below: the same five rungs as a flat map of each DNA molecule, if you prefer to read positions directly.</p>
+      <div class="se-chart dash-skeleton" id="chart-genome" data-draw="genome" style="min-height: 250px"></div>
+
+      <div class="se-nav">
+        <button type="button" id="builder-prev">← Back</button>
+        <button type="button" id="builder-next">Next →</button>
+        <span class="se-nav-pos" data-draw="builder_pos">—</span>
+      </div>
+    </div>
+
+    <div class="se-card" id="card-rung-detail">
+      <p class="se-tag" data-draw="rung_tag">—</p>
+      <div data-step-panel="0">
+        <p class="se-card-title">Where we start: a working plant pathogen</p>
+        <dl class="se-method">
+          <dt>What it does</dt>
+          <dd>Injects its own T-DNA into a plant cell. The T-DNA's genes make auxin and cytokinin, which force the plant to grow a tumour, plus opines, which only this bacterium can eat. It is farming the plant.</dd>
+          <dt>Why we want it</dt>
+          <dd>Because the injection machine is extraordinary and nothing synthetic matches it. The disease is a separable accident of what the cargo happens to contain.</dd>
+          <dt>What we keep</dt>
+          <dd>The <em>vir</em> machine and the two border sequences. Nothing else on the T-DNA.</dd>
+        </dl>
+      </div>
+      <div data-step-panel="1" hidden>
+        <p class="se-card-title">Rung 1 — Disarm: remove the tumour genes</p>
+        <dl class="se-method">
+          <dt>How</dt>
+          <dd>Write premature stop codons into the oncogenes, or delete the T-DNA region outright. In a binary setup the whole T-DNA comes out, borders included, and your cargo rides on its own small plasmid.</dd>
+          <dt>Why this way</dt>
+          <dd>The machine reads only the borders, not the cargo. So emptying the cargo slot costs nothing and removes the disease completely — rather than trying to suppress the tumour genes while keeping them.</dd>
+          <dt>Tools</dt>
+          <dd>Target-AID base editor for stop codons; homologous recombination / allelic exchange for whole-region deletion.</dd>
+          <dt>Backup</dt>
+          <dd>If this strain resists editing, switch to the backup chassis Stage A crowned in parallel. That is precisely why a backup is carried.</dd>
+        </dl>
+      </div>
+      <div data-step-panel="2" hidden>
+        <p class="se-card-title">Rung 2 — Landing pad: install an address</p>
+        <dl class="se-method">
+          <dt>How</dt>
+          <dd>Insert recombinase recognition sites at a chosen harmless locus — <em>pgl</em> or <em>picA</em> on the chromosome — or onto the now-empty vir plasmid.</dd>
+          <dt>Why this way</dt>
+          <dd>Without a pad, each new module lands wherever it lands: unknown copy number, possibly inside a gene you needed, and no two versions comparable. With a pad, every later addition goes to the same known place.</dd>
+          <dt>Tools</dt>
+          <dd>INTEGRATE (Tn6677 CRISPR-associated transposase) — RNA-guided insertion needing no double-strand break — with Cre/loxP for later excision.</dd>
+          <dt>Backup</dt>
+          <dd>Rhizobial recombineering at the same locus. If chromosomal insertion is poorly tolerated, move the pad to the disarmed vir plasmid.</dd>
+        </dl>
+      </div>
+      <div data-step-panel="3" hidden>
+        <p class="se-card-title">Rung 3 — <em>thyA</em> out: make it depend on us</p>
+        <dl class="se-method">
+          <dt>How</dt>
+          <dd>Base-edit a premature stop into <em>thyA</em>, the gene for thymidylate synthase. The bacterium can no longer make thymidine, one of DNA's four building blocks, so it only grows where we supply it.</dd>
+          <dt>Why this way</dt>
+          <dd>Two practical wins. <b>Containment:</b> a strain that cannot make a DNA base does not persist outside the lab. <b>Workflow:</b> it stops the bacteria overgrowing the plant tissue, which removes the explant washing step entirely.</dd>
+          <dt>Tools</dt>
+          <dd>Target-AID, with <em>sacB</em> eviction — growth on sucrose kills any cell still holding the editing plasmid, so the tool deletes itself when finished.</dd>
+          <dt>Backup</dt>
+          <dd>Thymidine in all media if the auxotrophy slows growth more than expected, or defer this rung until after the modules are installed.</dd>
+        </dl>
+      </div>
+      <div data-step-panel="4" hidden>
+        <p class="se-card-title">Rung 4 — Modules in: five classes, two antibiotics</p>
+        <dl class="se-method">
+          <dt>How</dt>
+          <dd>Insert the module cassettes into the landing pad one at a time, recycling the selection marker after each one so the same two antibiotics serve every round.</dd>
+          <dt>Why this way</dt>
+          <dd><b>This is the constraint nobody plans for.</b> Five modules naively need five different markers, and Agrobacterium has only a handful of usable antibiotics and compatible plasmids. Recycling means reusing one marker four times instead — which is exactly what the build needs, with no margin.</dd>
+          <dt>Tools</dt>
+          <dd>GAANTRY recombinase stacking, demonstrated to ten cargoes and a 28.5 kb insert, with Golden Gate for assembling each cassette.</dd>
+          <dt>Backup</dt>
+          <dd>Split the load between the chromosome and the disarmed vir plasmid. If markers still run out, drop the weakest module class — Stage C's factorial ranks them, so that call is made on data, not guesswork.</dd>
+        </dl>
+      </div>
+      <div data-step-panel="5" hidden>
+        <p class="se-card-title">Rung 5 — <em>recA</em> out: lock what you built</p>
+        <dl class="se-method">
+          <dt>How</dt>
+          <dd>Base-edit a premature stop into <em>recA</em>, the central gene for homologous recombination.</dd>
+          <dt>Why this way</dt>
+          <dd>You have just installed five cassettes that share repeated sequence. Repeats find each other and recombine, deleting whatever sits between them — so the strain would slowly throw away your work. A <em>recA</em>-deficient cell tolerates repeats without rearranging them.</dd>
+          <dt>Why last</dt>
+          <dd><b>Every earlier rung is built using homologous recombination.</b> A <em>recA</em> knockout has been shown to suppress targeted <em>thyA</em> deletion by that route. Do this rung first and the rest of the ladder becomes unbuildable — try it with the control below.</dd>
+          <dt>Tools</dt>
+          <dd>Target-AID. A nonsense edit, not a deletion, so no double-strand break is needed.</dd>
+          <dt>Backup</dt>
+          <dd>The fitness cost is strain-dependent — reported in K599, not in Chry5 — and the chassis is not chosen until Stage A ends. If the winner pays too much, leave <em>recA</em> intact and design the cassettes to share as little sequence as possible instead.</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="se-card" id="card-wrongorder">
+      <p class="se-card-title">Why the order is load-bearing — try breaking it</p>
+      <p class="se-card-sub">The ladder is not an arbitrary list. Move one rung and the build stops. Switch this on to see what happens if <em>recA</em> is knocked out first.</p>
+      <div class="se-nav">
+        <button type="button" id="wrong-toggle" aria-pressed="false">Knock out <em>recA</em> first</button>
+      </div>
+      <div class="se-chart dash-skeleton" id="chart-wrong" data-draw="wrongorder" style="min-height: 150px"></div>
+    </div>
+
+    <details class="se-foot" id="ladder-summary">
+      <summary>All five rungs on one page, for printing or handing over</summary>
+    <ol class="se-ladder" style="margin-top: var(--cds-gap-md)">
+      <li class="se-rung" data-key="true">
+        <p class="se-rung-n">1</p>
+        <div class="se-rung-body">
+          <p class="se-rung-name">Disarm <span>· remove the tumour genes</span></p>
+          <dl class="se-method">
+            <dt>How</dt>
+            <dd>Write premature stop codons into the oncogenes, or delete the T-DNA region outright. In a binary setup the whole T-DNA, borders included, comes out, and cargo rides on its own plasmid.</dd>
+            <dt>Why</dt>
+            <dd>The tumour genes are the only part that causes disease. The <em>vir</em> machine is what you are actually buying, and it keeps working once the cargo is gone.</dd>
+            <dt>Tools</dt>
+            <dd>Target-AID base editor for the stop codons; homologous recombination / allelic exchange for whole-region deletion.</dd>
+            <dt>Backup</dt>
+            <dd>If this strain resists editing, switch to the backup chassis Stage A crowned in parallel — which is exactly why a backup is carried.</dd>
+          </dl>
+        </div>
+      </li>
+
+      <li class="se-rung">
+        <p class="se-rung-n">2</p>
+        <div class="se-rung-body">
+          <p class="se-rung-name">Landing pad <span>· install an address</span></p>
+          <dl class="se-method">
+            <dt>How</dt>
+            <dd>Insert recombinase recognition sites at a chosen neutral locus — <em>pgl</em> or <em>picA</em> on the chromosome, or onto the now-empty vir plasmid.</dd>
+            <dt>Why</dt>
+            <dd>Everything added later then goes to one known place, at known copy number, instead of landing somewhere random and breaking a gene you needed. It also makes each version comparable to the last.</dd>
+            <dt>Tools</dt>
+            <dd>INTEGRATE (Tn6677 CRISPR-associated transposase) — RNA-guided insertion that needs no double-strand break — with Cre/loxP for later excision.</dd>
+            <dt>Backup</dt>
+            <dd>Rhizobial recombineering at the same locus. If chromosomal insertion is poorly tolerated, put the pad on the disarmed vir plasmid instead.</dd>
+          </dl>
+        </div>
+      </li>
+
+      <li class="se-rung">
+        <p class="se-rung-n">3</p>
+        <div class="se-rung-body">
+          <p class="se-rung-name">Knock out <em>thyA</em> <span>· make it dependent on us</span></p>
+          <dl class="se-method">
+            <dt>How</dt>
+            <dd>Base-edit a premature stop into <em>thyA</em>, the gene for thymidylate synthase. The strain can then only grow if thymidine is supplied in the medium.</dd>
+            <dt>Why</dt>
+            <dd>Two reasons, both practical. <b>Containment:</b> a strain that cannot make a DNA building block does not persist outside the lab. <b>Workflow:</b> it stops the bacteria overgrowing the plant tissue, which removes the explant washing step.</dd>
+            <dt>Tools</dt>
+            <dd>Target-AID, with <em>sacB</em> eviction — growth on sucrose kills any cell still carrying the editing plasmid, so the plasmid removes itself.</dd>
+            <dt>Backup</dt>
+            <dd>Thymidine supplementation in all media if the auxotrophy slows growth more than expected; or defer this rung until after the modules are in.</dd>
+          </dl>
+        </div>
+      </li>
+
+      <li class="se-rung">
+        <p class="se-rung-n">4</p>
+        <div class="se-rung-body">
+          <p class="se-rung-name">Install the modules <span>· the five enhancing classes</span></p>
+          <dl class="se-method">
+            <dt>How</dt>
+            <dd>Iterative insertion into the landing pad, recycling the selection marker each cycle so the same two antibiotics serve every round.</dd>
+            <dt>Why</dt>
+            <dd>Five module classes would otherwise need five markers, and the compatible replicons and antibiotics run out long before the biology does. Four recycling cycles is exactly what the build needs, with no margin.</dd>
+            <dt>Tools</dt>
+            <dd>GAANTRY recombinase stacking — demonstrated to ten cargoes and a 28.5 kb T-DNA — with Golden Gate for assembling each cassette.</dd>
+            <dt>Backup</dt>
+            <dd>Split the load between the chromosome and the disarmed vir plasmid. If markers still run out, drop the weakest module class — Stage C's factorial ranks them, so that decision is made on data.</dd>
+          </dl>
+        </div>
+      </li>
+
+      <li class="se-rung" data-key="true">
+        <p class="se-rung-n">5</p>
+        <div class="se-rung-body">
+          <p class="se-rung-name">Knock out <em>recA</em> <span>· lock the genome, and do it last</span></p>
+          <dl class="se-method">
+            <dt>How</dt>
+            <dd>Base-edit a premature stop into <em>recA</em>, the central gene for homologous recombination.</dd>
+            <dt>Why</dt>
+            <dd>You have just installed five cassettes that share repeated sequence, and repeats recombine with each other and delete themselves. A <em>recA</em>-deficient cell tolerates homologous repeats without rearranging or deleting them, so the construct you built is the construct that stays.</dd>
+            <dt>Tools</dt>
+            <dd>Target-AID. A nonsense edit, not a deletion, so no double-strand break is needed.</dd>
+            <dt>Backup</dt>
+            <dd>The fitness cost of losing <em>recA</em> is strain-dependent — reported in K599 but not in Chry5 — and the chassis is not chosen until Stage A ends. If the winner pays too much, leave <em>recA</em> intact and instead design the cassettes to share as little sequence as possible.</dd>
+          </dl>
+          <p class="se-rung-order"><b>Why this rung is last:</b> every earlier rung is built <em>using</em> homologous recombination. A <em>recA</em> knockout has been shown to suppress targeted <em>thyA</em> deletion by that route. Knock it out first and you cannot build the rest of the ladder.</p>
+        </div>
+      </li>
+    </ol>
+    </details>
+
+    <div class="se-card" id="card-nocut">
+      <p class="se-card-title">How a gene gets switched off — and why we never cut the DNA</p>
+      <p class="se-card-sub">Rungs 1, 3 and 5 all switch a gene off. There are two ways to do that, and in Agrobacterium only one of them works. Press the button on the right panel to apply the edit.</p>
+      <div class="se-dna dash-skeleton" id="chart-edit" data-draw="editcompare" style="min-height: 250px"></div>
+      <div class="se-nav">
+        <button type="button" id="edit-toggle" aria-pressed="false"><span data-lbl="off">Apply the base edit</span><span data-lbl="on" hidden>Reset the DNA</span></button>
+      </div>
+      <p class="se-card-sub">A cytidine deaminase changes one C to a T. That is enough to turn three different codons into a stop signal, so the protein ends early and the gene is dead — while both strands stay intact:</p>
+      <div class="se-codon-table">
+        <div class="se-codon"><b>C<i>A</i>A → <u>T</u>AA</b><span>Gln → stop</span></div>
+        <div class="se-codon"><b>C<i>A</i>G → <u>T</u>AG</b><span>Gln → stop</span></div>
+        <div class="se-codon"><b>C<i>G</i>A → <u>T</u>GA</b><span>Arg → stop</span></div>
+      </div>
+      <p class="se-card-sub">This is also why the gene is left in place, inactivated, rather than deleted. <em>thyA</em> and <em>recA</em> are still physically there on the chromosome — they just cannot be read to the end.</p>
+    </div>
+
+    <div class="se-card" id="card-reseq">
+      <p class="se-card-title">Why every rung gets resequenced, not just the last</p>
+      <p class="se-card-sub">Base editing is gentler than cutting but it is not clean. One published campaign in Agrobacterium produced <b>17 to 60 off-target edits</b>, some landing in coding sequence, caused by the deaminase drifting rather than by mis-targeting. This ladder runs five campaigns on one lineage.</p>
+      <div class="se-chart dash-skeleton" id="chart-offtarget" data-draw="offtarget" style="min-height: 190px"></div>
+      <p class="se-card-sub">Reading the genome after every rung — in-house nanopore plus <code>breseq</code> — means a problem is attributed to the rung that caused it, and that rung can be rebuilt. Reading only at the end gives one broken strain and no way to tell which of five steps broke it.</p>
+    </div>
+
+    <div class="se-callout se-good">
+      <p class="se-card-title">What comes out of Stage B</p>
+      <p class="se-p">One strain that delivers DNA without causing disease, accepts new parts at a known address, cannot survive without us, carries five enhancing modules, and holds them stably. That strain is what Stage E then tests against the best benchmark for each of the eight species.</p>
+    </div>
+  </section>
+
+  <!-- 05 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-power" hidden>
+    <div class="se-claim">
+      <p class="se-step">Chapter 05 · the power problem</p>
+      <h2 class="se-h2">Stage E as written could not have detected a 2× improvement</h2>
+      <p class="se-lede">Simulating the whole study — 20,000 virtual repeats per cell — the pre-specified success rule is met in <b class="dash-skeleton" data-draw="lede_orig" data-source="original_design" data-field="power" data-where="baseline=1%25&amp;effect=2x&amp;explants=800">—</b> of studies at a typical 1% baseline, even with 800 explants per arm. The target is 80%.</p>
+    </div>
+    <div class="se-grid3">
+      <div class="se-card" id="kpi-orig">
+        <p class="se-tag">Finding 1 · as written</p>
+        <p class="se-num se-bad"><span class="dash-skeleton" data-draw="kpi_orig" data-source="original_design" data-field="power" data-where="baseline=1%25&amp;effect=2x&amp;explants=800">—</span></p>
+        <p class="se-card-sub">Power at 2 sites × 3 runs, 2× true effect, 800 explants per arm. More explants cannot fix it.</p>
+      </div>
+      <div class="se-card" id="kpi-floor">
+        <p class="se-tag">Why · the variance floor</p>
+        <p class="se-num"><span class="dash-skeleton" data-draw="kpi_floor" data-source="se_floor" data-field="se" data-where="explants=6400">—</span></p>
+        <p class="se-card-sub">Standard error of the log rate ratio at 6,400 explants, against a floor of √(2·CV²/runs) = 0.289. Since log(2) = 0.693, z can never exceed about 2.4.</p>
+      </div>
+      <div class="se-card" id="kpi-runs">
+        <p class="se-tag">Finding 2 · the real lever</p>
+        <p class="se-num se-warn"><span class="dash-skeleton" data-draw="kpi_runs" data-source="runs_lever" data-field="strict_rule" data-where="runs=24">—</span></p>
+        <p class="se-card-sub">Power at 24 independent runs per arm, same 200 explants. Independent runs, not explants, is the binding resource.</p>
+      </div>
+    </div>
+    <div class="se-card" id="card-original">
+      <p class="se-card-title">Finding 1 — power against explant number, at every baseline and effect size</p>
+      <p class="se-card-sub">Each panel is a baseline transformation rate; each line an effect size. The dashed line is the 80% target. Only a 3× effect clears it, and only in easy species.</p>
+      <div class="se-chart dash-skeleton" id="chart-original" data-draw="orig" data-source="original_design" style="min-height: 250px"></div>
+    </div>
+    <div class="se-grid2">
+      <div class="se-card" id="card-runs">
+        <p class="se-card-title">Finding 2a — power against number of independent runs</p>
+        <p class="se-card-sub">200 explants per arm, baseline 1%, 2× effect, run CV 0.5.</p>
+        <div class="se-chart dash-skeleton" id="chart-runs" data-draw="runs" data-source="runs_lever"></div>
+      </div>
+      <div class="se-card" id="card-cv">
+        <p class="se-card-title">Finding 2b — power against run-to-run variability</p>
+        <p class="se-card-sub">12 runs per arm, 200 explants, baseline 1%, 2× effect. Protocol standardisation buys as much power as doubling the run count — and costs far less.</p>
+        <div class="se-chart dash-skeleton" id="chart-cv" data-draw="cv" data-source="cv_lever"></div>
+      </div>
+      <div class="se-card" id="card-floor">
+        <p class="se-card-title">The variance floor, drawn</p>
+        <p class="se-card-sub">Standard error against explants at 6 runs. Lower is more precise. It flattens onto the dashed floor that 6 runs can never beat.</p>
+        <div class="se-chart dash-skeleton" id="chart-floor" data-draw="floor" data-source="se_floor"></div>
+      </div>
+      <div class="se-card" id="card-binds">
+        <p class="se-card-title">Which half of the success rule fails</p>
+        <p class="se-card-sub">Baseline 1%, 2× effect, 6 unpaired runs. “Superior in 6 of 8” is the binding criterion, not non-inferiority.</p>
+        <div class="se-chart dash-skeleton" id="chart-binds" data-draw="binds" data-source="which_binds"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-fix" hidden>
+    <div class="se-claim">
+      <p class="se-step">Chapter 06 · the corrected design</p>
+      <h2 class="se-h2">Five changes, four of them cheap</h2>
+      <p class="se-lede">Pairing the strains within every run is free and cuts the standard error by about 20%. Twelve runs per arm instead of six is the one real cost. Together they take the same 2× effect from <b class="dash-skeleton" data-draw="fix_before" data-source="paired_vs_unpaired" data-field="strict_rule" data-where="runs=6&amp;design=unpaired">—</b> power to <b class="dash-skeleton" data-draw="fix_after" data-source="recommended_design" data-field="power" data-where="design=1%25 baseline, 2.0x effect">—</b>.</p>
+    </div>
+    <div class="se-grid3">
+      <div class="se-card">
+        <p class="se-tag">01 · free</p>
+        <p class="se-card-title">Pair the strains within every run</p>
+        <p class="se-card-sub">Chassis and benchmark side by side, same explant lot, same day, same operator. Cuts the standard error about 20% and costs nothing.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">02 · the real cost</p>
+        <p class="se-card-title">Twelve runs per arm, not six</p>
+        <p class="se-card-sub">Two sites × six runs, or three sites × four. Eighteen is better where the species allows it.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">03 · cheap, high value</p>
+        <p class="se-card-title">Drive run CV to 0.4 or below</p>
+        <p class="se-card-sub">A written SOP on explant lot, bacterial OD, acetosyringone batch and timing is worth as much as doubling the runs.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">04 · scope</p>
+        <p class="se-card-title">Tier the species panel</p>
+        <p class="se-card-sub">Tier 1 at 1% baseline or above carries the inferential claim. Tier 2 below 0.5% uses a transient endpoint, reported descriptively.</p>
+      </div>
+      <div class="se-card">
+        <p class="se-tag">05 · scope</p>
+        <p class="se-card-title">Set the minimum detectable effect at 2×</p>
+        <p class="se-card-sub">A 1.5× improvement is real biology we simply cannot prove at this scale. Design the module stack to clear 2×, and run the power simulation at Stage 0.</p>
+      </div>
+      <div class="se-card" id="kpi-glmm">
+        <p class="se-tag">Independent check · R glmmTMB</p>
+        <p class="se-num se-ok"><span class="dash-skeleton" data-draw="kpi_glmm" data-source="glmm_check" data-field="power" data-where="criterion=Full success rule">—</span></p>
+        <p class="se-card-sub">Power of the corrected design under the full mixed model planned for the real data, across 500 simulated studies. Every fit converged.</p>
+      </div>
+    </div>
+    <div class="se-card" id="card-paired">
+      <p class="se-card-title">Pairing, drawn: same total variability, different design</p>
+      <p class="se-card-sub">Baseline 1%, 2× effect, 200 explants per arm per run, 80% of variability shared within a run. Pairing is worth roughly four extra runs, for free.</p>
+      <div class="se-chart dash-skeleton" id="chart-paired" data-draw="paired" data-source="paired_vs_unpaired"></div>
+    </div>
+    <div class="se-card" id="card-glmm">
+      <p class="se-card-title">The mixed model agrees with the fast simulation</p>
+      <p class="se-card-sub">glmmTMB, negative binomial, random effect per paired run, fitted per species in 500 simulated studies of the corrected design: 12 paired runs, 800 explants per arm per run, 1% baseline, 2× effect. Dashed line is the 80% target.</p>
+      <div class="se-chart dash-skeleton" id="chart-glmm" data-draw="glmm" data-source="glmm_check" style="min-height: 150px"></div>
+    </div>
+    <div class="se-card" id="card-recommended">
+      <p class="se-card-title">What 80% power actually costs</p>
+      <p class="se-card-sub">Paired design, 12 independent runs per arm per species, 8 species, 2 arms. Smallest explant count per arm per run that reaches 80% power on the full rule. Simulation output, not measured data.</p>
+      <div class="se-table-wrap">
+        <table class="se-table" data-source="recommended_design" data-row-key="design">
+          <thead>
+            <tr>
+              <th data-field="design">Scenario</th>
+              <th class="num" data-field="explants">Explants / arm / run</th>
+              <th class="num" data-field="power">Power</th>
+              <th class="num" data-field="total_explants">Total explants</th>
+              <th>Verdict</th>
+            </tr>
+          </thead>
+          <tbody data-draw="rec_table"></tbody>
+        </table>
+      </div>
+      <div class="se-callout">
+        <p class="se-p">The hard consequence: truly recalcitrant species cannot carry the inferential claim. They move to a transient endpoint with stable events reported descriptively.</p>
+      </div>
+    </div>
+    <details class="se-foot" id="alt-designs">
+      <summary>Two alternatives, if 12 runs per arm is not fundable</summary>
+      <div class="se-grid2" style="margin-top: var(--cds-gap-md)">
+        <div class="se-card" id="card-paired6">
+          <p class="se-card-title">Paired, but only 6 runs per arm</p>
+          <p class="se-card-sub">Halving the runs means 2 to 4× more explants per run where it works at all, and a 1.5× effect becomes undetectable.</p>
+          <div class="se-table-wrap">
+            <table class="se-table" data-source="paired_6_runs" data-row-key="design">
+              <thead>
+                <tr>
+                  <th data-field="design">Scenario</th>
+                  <th class="num" data-field="explants">Explants / arm / run</th>
+                  <th class="num" data-field="power">Power</th>
+                  <th>Verdict</th>
+                </tr>
+              </thead>
+              <tbody data-draw="paired6_table"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="se-card" id="card-revised">
+          <p class="se-card-title">Or soften the success rule</p>
+          <p class="se-card-sub">Test superiority once, pooled across species by random-effects meta-analysis, keeping non-inferiority in 8 of 8. This weakens the breadth claim in P2, so it is a fallback, not a preference.</p>
+          <div class="se-table-wrap">
+            <table class="se-table" data-source="revised_rule_designs" data-row-key="design">
+              <thead>
+                <tr>
+                  <th data-field="design">Scenario</th>
+                  <th class="num" data-field="runs">Runs</th>
+                  <th class="num" data-field="explants">Explants / arm / run</th>
+                  <th class="num" data-field="power">Power</th>
+                </tr>
+              </thead>
+              <tbody data-draw="revised_table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- 06 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-ask" hidden>
+    <div class="se-claim">
+      <p class="se-step">Chapter 07 · resources and the ask</p>
+      <h2 class="se-h2">Four years, with two publishable milestones before the end</h2>
+      <p class="se-lede">The ask: twelve runs per arm and a second site. A backup chassis through Stage B. An imaging box and a nanopore device. A written SOP before Stage A round 2.</p>
+    </div>
+    <div class="se-grid2">
+      <div class="se-card">
+        <p class="se-card-title">Equipment — must own</p>
+        <ul class="se-list">
+          <li>Electroporator, qPCR, plate reader with luminescence</li>
+          <li>Two 28 °C shakers; bacterial and tissue-culture hoods</li>
+          <li>Strain archive freezer</li>
+        </ul>
+      </div>
+      <div class="se-card">
+        <p class="se-card-title">Do not economise</p>
+        <ul class="se-list">
+          <li><b>Cooled sCMOS camera, light-tight box.</b> Makes non-destructive delivery time-courses possible instead of destructive endpoints.</li>
+          <li><b>In-house nanopore.</b> Vendor queues would add months to Stage B.</li>
+          <li><b>Humidity-controlled chambers.</b> 85–90% RH after infiltration changes the result.</li>
+        </ul>
+      </div>
+      <div class="se-card">
+        <p class="se-card-title">The one real cost</p>
+        <p class="se-num se-warn">12 <span style="font-size:55%; color:var(--color-fg-muted)">runs / arm</span></p>
+        <p class="se-card-sub">Two sites × six, or three sites × four. Everything else on the ask is cheap or free. Full method detail is in chapter 08.</p>
+      </div>
+      <div class="se-card">
+        <div class="se-callout">
+          <p class="se-card-title">Starts now, not in year two</p>
+          <p class="se-p">IBC protocol for armed strains, APHIS scoping for a broad-host-range chassis with a heterologous T3SS. Lead times are months.</p>
+        </div>
+      </div>
+    </div>
+    <details class="se-foot" id="notes">
+      <summary>How the power numbers were made</summary>
+      <dl>
+        <dt>Simulations</dt><dd>Monte Carlo runs of power_sim.py (20,000 studies per cell), power_sim2.py and power_sim3.py (4,000 to 8,000 per cell), plus stageE_power_glmmTMB.R (500 studies). Counts of transgenic events follow a negative binomial: Poisson events with a gamma-distributed run effect.</dd>
+        <dt>Power</dt><dd>The share of simulated studies meeting the success rule when the chassis' true improvement was the stated effect.</dd>
+        <dt>Full rule</dt><dd>Non-inferior at a 20% margin in all 8 species, and superior in at least 6 of 8, Holm-corrected, one-sided alpha 0.05.</dd>
+        <dt>Revised rule</dt><dd>Non-inferior in all 8 species, with superiority tested once by random-effects meta-analysis pooled across species.</dd>
+        <dt>Run CV</dt><dd>Coefficient of variation of the transformation rate between independent runs — day, explant lot, operator, site.</dd>
+        <dt>R model</dt><dd>glmmTMB(events ~ arm + (1 | unit) + offset(log(explants)), family = nbinom2) per species, then the same Holm and non-inferiority tests. R emitted 50 or more fitting warnings; no fit failed. Raise to 2,000 or more studies for a final proposal figure.</dd>
+        <dt>Not measured data</dt><dd>Every figure here is simulation output used to size the experiment. No bench work has been done.</dd>
+      </dl>
+    </details>
+  </section>
+
+  <!-- 07 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-methods" hidden>
+    <div class="se-claim">
+      <p class="se-step">Chapter 08 · methods sheet</p>
+      <h2 class="se-h2">How the work actually gets done</h2>
+      <p class="se-lede">One card per stage: what happens, the exact methods, what gets measured, what it has to clear to continue. This is the bench-level version of the pipeline.</p>
+    </div>
+
+    <div class="se-card">
+      <div class="se-ms-head">
+        <h3>Stage 0 — Scorecard</h3>
+        <span class="se-ms-when">before any bench work</span>
+      </div>
+      <dl class="se-method">
+        <dt>Does</dt>
+        <dd>Fixes the species panel, six metrics and their reporters, the 2× minimum detectable effect, and the tiering thresholds — in writing, before anything is run.</dd>
+        <dt>Methods</dt>
+        <dd>Pre-registration of endpoints and analysis. Power simulation in R and Python: negative binomial counts, <code>glmmTMB</code> <code>nbinom2</code>, composite decision rule applied to each simulated study.</dd>
+        <dt>Measures</dt>
+        <dd>Required runs per arm and explants per arm per run, by baseline rate and effect size. This is what sizes the greenhouse and culture room for all four years.</dd>
+        <dt>Gate</dt>
+        <dd>Pre-registered, and the written SOP drafted before Stage A round 2.</dd>
+      </dl>
+    </div>
+
+    <div class="se-card">
+      <div class="se-ms-head">
+        <h3>Stage A — Tournament</h3>
+        <span class="se-ms-when">months 1–10</span>
+      </div>
+      <dl class="se-method">
+        <dt>Does</dt>
+        <dd>Narrows 350+ wild assemblies to one chassis plus a backup, in three rounds: dry screen (3 mo) → all 24 candidates wet, still armed, on the 8-species panel (5 mo) → top 6 head to head (2 mo).</dd>
+        <dt>Measures</dt>
+        <dd>Transient delivery, necrosis, delivery kinetics, and whether the strain can actually be worked with.</dd>
+        <dt>Gate</dt>
+        <dd>One chassis crowned, one backup carried in parallel. A strain that wins but resists electroporation and conjugation is eliminated here.</dd>
+      </dl>
+    </div>
+
+    <div class="se-card" id="card-dry">
+      <p class="se-card-title">Round 1, dry — three tools, three different questions</p>
+      <p class="se-card-sub">All three run on the same hybrid assemblies (short reads for accuracy, long reads for structure). None of them alone picks a candidate; the shortlist comes from combining their answers.</p>
+      <div class="se-chain">
+        <div class="se-tool">
+          <code>FastANI</code>
+          <p class="se-tool-q"><b>How related are these strains?</b> Whole-genome average nucleotide identity, every strain against every other.</p>
+          <p class="se-tool-out">→ Collapses near-duplicates, so 350+ genomes become a set of genuinely distinct lineages.</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">+</span>
+        <div class="se-tool">
+          <code>Panaroo</code>
+          <p class="se-tool-q"><b>Which genes does each one carry?</b> Pangenome build, giving core and accessory gene presence or absence per strain.</p>
+          <p class="se-tool-out">→ This is where the five scoring criteria below are actually read off.</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">+</span>
+        <div class="se-tool">
+          <code>IQ-TREE</code>
+          <p class="se-tool-q"><b>How are they related in depth?</b> Maximum-likelihood phylogeny from the core genes.</p>
+          <p class="se-tool-out">→ Forces the 24 to spread across biovars and Ti/Ri clades instead of clustering in one corner.</p>
+        </div>
+        <span class="se-chain-arrow" aria-hidden="true">=</span>
+        <div class="se-chain-step" data-h1="core">
+          <p class="se-chain-count">24</p>
+          <p class="se-chain-name">candidates, diverse by construction</p>
+          <p class="se-chain-assay">Into round 2, still armed</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="se-card" id="card-criteria">
+      <p class="se-card-title">The five scoring criteria each predict a later constraint</p>
+      <p class="se-card-sub">This is why the dry screen is worth three months: each criterion is a cheap genomic proxy for an expensive problem in Stage B, C, D or E.</p>
+      <dl class="se-crit">
+        <dt>vir allele divergence</dt>
+        <dd>Novel <em>vir</em> alleles are the raw material for a different host range. → <b>Predicts</b> whether the strain brings anything the lab strains do not.</dd>
+        <dt>EF-Tu epitope</dt>
+        <dd>The elf18 stretch of EF-Tu is what the plant receptor EFR detects. A divergent epitope means less PAMP recognition. → <b>Predicts</b> step 3 of the mechanism chain, defense suppression, for free.</dd>
+        <dt><em>tzs</em> status</dt>
+        <dd><em>tzs</em> makes trans-zeatin, a cytokinin, so it shifts the hormone balance at the infection site. → <b>Predicts</b> interaction with the Stage D morphogens.</dd>
+        <dt>native resistance</dt>
+        <dd>Which antibiotics remain usable for selection in this strain. → <b>Predicts</b> the Stage C marker budget directly. Four recycling cycles is already no margin.</dd>
+        <dt>restriction systems</dt>
+        <dd>Whether the bacterium will accept introduced DNA at all. → <b>Predicts</b> whether Stage B is even possible, which is why the round 3 tractability pilot exists as a backstop.</dd>
+      </dl>
+    </div>
+
+    <div class="se-card" id="card-assays">
+      <p class="se-card-title">Round 2, wet — four readouts on two axes</p>
+      <p class="se-card-sub">Every candidate is delivered the same way, by agroinfiltration. The assays then split by <em>what</em> they measure and <em>whether the tissue survives being measured</em>. That second axis is the reason a cooled sCMOS camera is on the must-own list.</p>
+      <div class="se-matrix">
+        <p class="se-mx-head"></p>
+        <p class="se-mx-head">Delivery — did the T-DNA get in and express?</p>
+        <p class="se-mx-head">Damage — at what cost to the tissue?</p>
+
+        <p class="se-mx-side">Endpoint<small>tissue consumed</small></p>
+        <p><b>GUS</b> histochemical — <em>where</em> expression happened, as blue staining.<br><b>MUG</b> fluorometric — <em>how much</em>, as a number.</p>
+        <p><b>DAB</b> — reactive oxygen burst.<br><b>Aniline blue</b> — callose deposition and cell death.</p>
+
+        <p class="se-mx-side">Time-course<small>tissue survives</small></p>
+        <p><b>Autoluminescence</b> on a cooled sCMOS camera in a light-tight box — the same leaf imaged repeatedly, giving delivery <em>kinetics</em> rather than one endpoint.</p>
+        <p><em>Same images.</em> Because the plant is not destroyed, onset of damage and onset of expression are observed in one tissue, so the two cannot be confounded by using different plants.</p>
+      </div>
+      <p class="se-card-sub">Round 3 adds a <b>tractability pilot</b> — electroporation and conjugation. It asks a different question from all four above: not “does this strain deliver well?” but “can we engineer it in Stage B?” A strain can win round 2 and still be eliminated here.</p>
+    </div>
+
+    <div class="se-card" id="card-blocks">
+      <p class="se-card-title">Round 2 design — where ~1,000 data points come from</p>
+      <div class="se-calc">
+        <span class="se-calc-term"><b>24</b><span>candidates</span></span>
+        <span class="se-calc-op">×</span>
+        <span class="se-calc-term"><b>8</b><span>species</span></span>
+        <span class="se-calc-op">×</span>
+        <span class="se-calc-term"><b>6</b><span>replicates</span></span>
+        <span class="se-calc-op">=</span>
+        <span class="se-calc-term se-total"><b>1,152</b><span>observations</span></span>
+      </div>
+      <dl class="se-method">
+        <dt>Blocking</dt>
+        <dd>Randomised blocks by <b>plate</b> and by <b>day</b>, with the 6 replicates spread across <b>3 independent runs</b>. Plate and day are the nuisance factors that would otherwise masquerade as strain differences — the same run-to-run variability that chapter 05 shows dominates Stage E.</dd>
+        <dt>Blinding</dt>
+        <dd>Delivery and necrosis scored blind to strain identity. Necrosis scoring is subjective, so this is load-bearing rather than ceremonial.</dd>
+        <dt>Arithmetic note</dt>
+        <dd>1,152 is the reading that matches the deck's “about 1,000”: 6 replicates <em>in total</em>, two per run. Six replicates <em>per run</em> would give 3,456. Worth settling in writing at Stage 0, since it changes the Stage A budget threefold.</dd>
+      </dl>
+    </div>
+
+    <div class="se-card">
+      <div class="se-ms-head">
+        <h3>Stage B — Build ladder</h3>
+        <span class="se-ms-when">months 10–30 · the expensive stage</span>
+      </div>
+      <dl class="se-method">
+        <dt>Does</dt>
+        <dd>Converts the wild winner into a working chassis in a fixed order: disarm → landing pad → <em>thyA</em> → modules → <em>recA</em>.</dd>
+        <dt>Methods</dt>
+        <dd>Target-AID base editing with <em>sacB</em> eviction on sucrose. INTEGRATE (Tn6677 transposase) with Cre/loxP. Rhizobial recombineering. Resequencing at every rung: in-house nanopore for plasmid and excision checks, <code>breseq</code> variant calling.</dd>
+        <dt>Measures</dt>
+        <dd>Off-target load per version, border structure by targeted long reads, and a clean genome per rung.</dd>
+        <dt>Gate</dt>
+        <dd>Clean genome per version. <b>Why every rung and not just the last:</b> base editing in Agrobacterium has shown 17 to 60 off-target sites per campaign, some in coding sequence, and five campaigns on one lineage compounds.</dd>
+        <dt>Full detail</dt>
+        <dd>Chapter 04 — the rung-by-rung build ladder, with the reason for the order and a fallback tool for each step.</dd>
+      </dl>
+    </div>
+
+    <div class="se-card">
+      <div class="se-ms-head">
+        <h3>Stage C — Stacking</h3>
+        <span class="se-ms-when">months 18–34</span>
+      </div>
+      <dl class="se-method">
+        <dt>Does</dt>
+        <dd>Combines five module classes as 16 strains, not 32, and not one at a time.</dd>
+        <dt>Methods</dt>
+        <dd>Resolution-IV 2⁵ fractional factorial. GAANTRY stacking with recyclable markers; Golden Gate assembly. Everything stable goes into the chromosome at <em>pgl</em>/<em>picA</em> or onto the disarmed vir plasmid.</dd>
+        <dt>Measures</dt>
+        <dd>All five main effects plus all ten two-factor interactions. Characterisation by RT-qPCR of vir induction, immunoblot for T3SS secretion, ddPCR copy number.</dd>
+        <dt>Analysis</dt>
+        <dd>Negative binomial mixed models, never ANOVA on percentages. The module×species interaction term here is the reserve dataset if H1 fails.</dd>
+        <dt>Gate</dt>
+        <dd>2× delivery, no added necrosis. <b>The hidden constraint:</b> four marker-recycling cycles is exactly what the build needs, with no margin.</dd>
+      </dl>
+    </div>
+
+    <div class="se-card">
+      <div class="se-ms-head">
+        <h3>Stage D — Regeneration</h3>
+        <span class="se-ms-when">months 24–40 · parallel to B and C</span>
+      </div>
+      <dl class="se-method">
+        <dt>Does</dt>
+        <dd>Solves the other half of the problem — getting a plant back — on the T-DNA rather than in the chassis.</dd>
+        <dt>Methods</dt>
+        <dd>Morphogen set: WUS2 and BBM, a GRF-GIF chimera, <em>ipt</em>, inducible WOX5. Novel sub-aim: Ri <em>rol</em> genes in a disarmed background, flanked for recombinase excision, so the trait stays and the morphogens leave. Three routes by species — cut-dip-budding where mature root tissue regenerates, hairy-root-to-shoot for citrus and kiwifruit, culture otherwise.</dd>
+        <dt>Measures</dt>
+        <dd>Shoot regeneration rate, excision efficiency, T1 segregation, fertility and morphology.</dd>
+        <dt>Controls</dt>
+        <dd><b>Mandatory in every species:</b> empty vector carrying <em>rol</em> genes but no trait gene. <em>rol</em> effects on development are strong enough to be misread as transgene phenotype.</dd>
+        <dt>Gate</dt>
+        <dd>Fertile, normal T1 plants. This is the one place species-specificity is acceptable under H1 — the T-DNA is cargo, not chassis.</dd>
+      </dl>
+    </div>
+
+    <div class="se-card">
+      <div class="se-ms-head">
+        <h3>Stage E — Universality</h3>
+        <span class="se-ms-when">months 36–46 · the test of H1</span>
+      </div>
+      <dl class="se-method">
+        <dt>Does</dt>
+        <dd>Runs the finished chassis against each species' best available benchmark, contemporaneously, blind.</dd>
+        <dt>Design</dt>
+        <dd><b>Paired within every run</b> — chassis and benchmark on the same explant lot, same day, same operator. <b>12 runs per arm</b>, as two sites × six or three sites × four. Run CV driven to 0.4 or below by written SOP on explant lot, bacterial OD, acetosyringone batch and timing. Strains coded and blinded to the scorer; reciprocal site exchange written into the collaboration.</dd>
+        <dt>Benchmarks</dt>
+        <dd>Named in advance: EHA105, AGL-1, LBA4404 with ternary helper, K599, AS109, 1D1416 — whichever is genuinely best per species. Never against historical data.</dd>
+        <dt>Measures</dt>
+        <dd>Stable, single-copy, fertile events per explant. Analysed as <code>glmmTMB(events ~ species * arm + (1 | species:unit) + offset(log(explants)), family = nbinom2)</code>, with the eight species contrasts extracted by <code>emmeans</code>.</dd>
+        <dt>Decision</dt>
+        <dd>Universality index = fraction of species where the chassis is non-inferior at a 20% margin. Success: 1.0 with superiority in 6+ of 8. Partial: 0.75+ with superiority in 4+. Pivot: below 0.5, the interaction dataset becomes the primary result.</dd>
+        <dt>Gate</dt>
+        <dd>Universality index, declared before the data exists.</dd>
+      </dl>
+    </div>
+
+    <div class="se-card">
+      <p class="se-card-title">Starts now, not in year two</p>
+      <dl class="se-method">
+        <dt>Permits</dt>
+        <dd>IBC protocol covering armed strains, and APHIS scoping for a broad-host-range chassis carrying a heterologous T3SS. Lead times are months, and Stage A round 2 uses armed strains.</dd>
+        <dt>Capacity</dt>
+        <dd>Chambers with independent humidity control — 85–90% RH after infiltration changes the result. Tiered culture room. Greenhouse for woody T0 and T1.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <!-- 08 ------------------------------------------------------------------ -->
+  <section class="se-chapter" id="ch-refs" hidden>
+    <div class="se-claim">
+      <p class="se-step">Chapter 09 · references</p>
+      <h2 class="se-h2">Sources, by the claim each one carries</h2>
+      <p class="se-lede">Grouped by the stage that depends on it. Each entry names the specific number or design decision it supports, so a question about any figure in this talk lands on one citation.</p>
+    </div>
+
+    <div class="se-card" id="ref-foundation">
+      <p class="se-card-title">The review this project builds on</p>
+      <ol class="se-refs">
+        <li>
+          <p class="se-cite">Goralogia GS, Willig C, Strauss SH (2025). Engineering Agrobacterium for improved plant transformation. <em>The Plant Journal</em> 121: e70015. <a href="https://doi.org/10.1111/tpj.70015" target="_blank" rel="noopener">doi:10.1111/tpj.70015</a> · open access</p>
+          <p class="se-supports">Supports: <b>the whole framing.</b> The four independently matured advances, the case that routine strains and protocols have been largely unchanged since the 1990s, and the inventory of enhancing modules.</p>
+        </li>
+      </ol>
+    </div>
+
+    <div class="se-card" id="ref-stage-a">
+      <p class="se-card-title">Stage A — wild diversity and the candidate pool</p>
+      <ol class="se-refs">
+        <li>
+          <p class="se-cite">Phylogenetic classification of Ti and Ri plasmids (2022). <a href="https://pubmed.ncbi.nlm.nih.gov/35017066/" target="_blank" rel="noopener">PMID 35017066</a></p>
+          <p class="se-supports">Supports: <b>the Ti and Ri clade structure</b> behind the candidate sampling. Built from 36 newly completed Ti plasmids; vir organisation separates “classic” Ti plasmids from Ri and vine-Ti plasmids, with opine characteristics acquired last.</p>
+        </li>
+        <li>
+          <p class="se-cite">Agrobacterium genomovar and biovar taxonomy — complete genome and phylogenomics of strain AB2/73. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8554961/" target="_blank" rel="noopener">PMC8554961</a></p>
+          <p class="se-supports">Supports: <b>sampling across biovars.</b> Biovar 2 is <em>Rhizobium rhizogenes</em>, biovar 3 is <em>Allorhizobium vitis</em>, and biovar 1 retains <em>Agrobacterium</em> with more than 13 genomovars now distinguished.</p>
+        </li>
+        <li>
+          <p class="se-cite">Wendt T et al. (2012) and follow-up rice work (2015). <em>Ensifer adhaerens</em> OV14 as a non-Agrobacterium delivery strain. <em>SpringerPlus</em> <a href="https://doi.org/10.1186/s40064-015-1369-9" target="_blank" rel="noopener">doi:10.1186/s40064-015-1369-9</a> · genome: <a href="https://doi.org/10.1186/1471-2164-15-268" target="_blank" rel="noopener">doi:10.1186/1471-2164-15-268</a></p>
+          <p class="se-supports">Supports: <b>including Ensifer in the panel.</b> OV14 transforms Arabidopsis and potato; in rice, infection reached 50–70% (Curinga), 90–100% (Nipponbare) and 90–95% (IR64), but regeneration was 16% against Agrobacterium's 26–32% in Curinga. Covered by UCD/Teagasc patents US9365858B2 and US9822375B2, deposited as NCIMB 41777 — worth noting, since freedom to operate is part of the motivation for non-Agrobacterium strains.</p>
+        </li>
+      </ol>
+    </div>
+
+    <div class="se-card" id="ref-stage-b">
+      <p class="se-card-title">Stage B — editing tools, and why every version gets resequenced</p>
+      <ol class="se-refs">
+        <li>
+          <p class="se-cite">Rodrigues SD, Karimi M, Impens L, Van Lerberge E, Coussens G, Aesaert S, Rombaut D, Holtappels D, Ibrahim HMM, Van Montagu M, Wagemans J, Jacobs TB, De Coninck B, Pauwels L (2021). Efficient CRISPR-mediated base editing in Agrobacterium spp. <em>PNAS</em> 118(2): e2013338118. <a href="https://doi.org/10.1073/pnas.2013338118" target="_blank" rel="noopener">doi:10.1073/pnas.2013338118</a></p>
+          <p class="se-supports">Supports: <b>the 17-to-60 off-target figure</b> that justifies resequencing every version rather than only the last. Whole-genome resequencing attributed the spurious edits to the cytidine deaminase rather than Cas9 cutting, and some landed in coding sequence. Also the source for <b>sacB</b> as the plasmid-curing marker.</p>
+        </li>
+        <li>
+          <p class="se-cite">Single-component CRISPR-mediated base editors for Agrobacterium and their use to develop an improved suite of strains (2024, preprint). <a href="https://www.biorxiv.org/content/10.1101/2024.08.04.606528v1.full" target="_blank" rel="noopener">bioRxiv 2024.08.04.606528</a></p>
+          <p class="se-supports">Supports: <b>the disarming route and marker strategy</b> — sacB counterselection on sucrose to evict the editing plasmid, and premature stops base-edited into <em>thyA</em> and <em>recA</em>. Preprint; peer-review status not confirmed.</p>
+        </li>
+        <li>
+          <p class="se-cite">Klompe SE, Vo PLH, Halpin-Healy TS, Sternberg SH (2019). Transposon-encoded CRISPR-Cas systems direct RNA-guided DNA integration. <em>Nature</em>. <a href="https://pubmed.ncbi.nlm.nih.gov/31189177/" target="_blank" rel="noopener">PMID 31189177</a></p>
+          <p class="se-supports">Supports: <b>INTEGRATE / Tn6677.</b> Programmable transposition needs the Cascade targeting complex with TniQ; integration occurs in one of two orientations at a fixed distance downstream of the target. The engineering paper that gave the system the INTEGRATE name (Vo, Klompe, Sternberg and colleagues, 2021) reports payloads up to 10 kb and use in <em>Klebsiella oxytoca</em> and <em>Pseudomonas putida</em> — add its full citation before the talk.</p>
+        </li>
+      </ol>
+    </div>
+
+    <div class="se-card" id="ref-stage-c">
+      <p class="se-card-title">Stage C — stacking five modules without running out of markers</p>
+      <ol class="se-refs">
+        <li>
+          <p class="se-cite">Collier R, Thomson JG, Thilmony R (2018). A versatile and robust Agrobacterium-based gene stacking system generates high-quality transgenic Arabidopsis plants. <em>The Plant Journal</em> 95: 573–583. <a href="https://doi.org/10.1111/tpj.13992" target="_blank" rel="noopener">doi:10.1111/tpj.13992</a></p>
+          <p class="se-supports">Supports: <b>GAANTRY and marker recycling.</b> Ten cargoes stacked into a 28.5 kb T-DNA using unidirectional serine recombinases with an alternating selection scheme that removes the previous bacterial marker. Portable to any Agrobacterium strain sensitive to at least two antibiotics — which is what makes the four-cycle budget in Stage C tight but workable.</p>
+        </li>
+        <li>
+          <p class="se-cite">Transgene stacking in potato using the GAANTRY system (2019). <em>BMC Research Notes</em>. <a href="https://doi.org/10.1186/s13104-019-4493-8" target="_blank" rel="noopener">doi:10.1186/s13104-019-4493-8</a></p>
+          <p class="se-supports">Supports: <b>that a large stack survives into a crop.</b> The 28.5 kb ten-stack T-DNA reached 32% transformation efficiency in Lenape potato, with most characterised events carrying one or two copies.</p>
+        </li>
+      </ol>
+    </div>
+
+    <div class="se-card" id="ref-stage-d">
+      <p class="se-card-title">Stage D — morphogens, rol genes and tissue-culture-free routes</p>
+      <ol class="se-refs">
+        <li>
+          <p class="se-cite">Lowe K et al. (2016). Morphogenic regulators Baby boom and Wuschel improve monocot transformation. <em>The Plant Cell</em> 28(9): 1998–2015. <a href="https://doi.org/10.1105/tpc.16.00124" target="_blank" rel="noopener">doi:10.1105/tpc.16.00124</a></p>
+          <p class="se-supports">Supports: <b>WUS2 and BBM, and the excision requirement.</b> Previously non-transformable maize inbreds went from 0–2% to 25–51%; the effect extended to sorghum, sugarcane and indica rice. Continuous expression caused pleiotropic developmental effects including reduced fertility, so an inducible Cre/loxP system excised the cassette — the same reason this project designs excision in from the start.</p>
+        </li>
+        <li>
+          <p class="se-cite">Debernardi JM et al. (2020). A GRF-GIF chimeric protein improves the regeneration efficiency of transgenic plants. <em>Nature Biotechnology</em> 38(11): 1274–1279. <a href="https://doi.org/10.1038/s41587-020-0703-0" target="_blank" rel="noopener">doi:10.1038/s41587-020-0703-0</a></p>
+          <p class="se-supports">Supports: <b>the GRF-GIF chimera.</b> Wheat Kronos regeneration reached 65.1 ± 5.0% against 8.3 ± 1.9% for empty vector across 15 experiments — 7.8-fold. The fusion beat either gene alone, worked without exogenous cytokinins, cut the protocol from 91 to 56 days, and a dicot version improved citrus.</p>
+        </li>
+        <li>
+          <p class="se-cite">Cao X et al. (2023). Cut-dip-budding delivery system enables genetic modifications in plants without tissue culture. <em>The Innovation</em> 4(1): 100345. <a href="https://pubmed.ncbi.nlm.nih.gov/36387605/" target="_blank" rel="noopener">PMID 36387605</a></p>
+          <p class="se-supports">Supports: <b>cut-dip-budding, and the size of the problem.</b> Fewer than 0.1% of more than 370,000 higher plant species can currently be genetically modified. The method uses <em>A. rhizogenes</em> on explants, with transformed roots producing transformed buds through root suckering, under non-sterile conditions.</p>
+        </li>
+        <li>
+          <p class="se-cite">Tissue culture-free transformation of medicinal plants with root-suckering capability (2023). <em>Horticulture Research</em>. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10875980/" target="_blank" rel="noopener">PMC10875980</a></p>
+          <p class="se-supports">Supports: <b>that cut-dip-budding generalises.</b> Nine root-suckering species, with transformation efficiencies from roughly 10% to 52%. Variants since published skip hairy roots entirely for species that regenerate shoots from cut leaves.</p>
+        </li>
+        <li>
+          <p class="se-cite">Goralogia GS, Ma C et al. (2025). Co-transformation using T-DNA genes from Agrobacterium strain 82.139 enhances regeneration of transgenic shoots in Populus. <em>Plant Biotechnology Journal</em>. <a href="https://doi.org/10.1111/pbi.70159" target="_blank" rel="noopener">doi:10.1111/pbi.70159</a></p>
+          <p class="se-supports">Supports: <b>the shooty-T-DNA precedent</b> closest to the rol sub-aim, from the same group as the founding review, including a cytokinin-producing <em>ipt</em> gene.</p>
+        </li>
+      </ol>
+    </div>
+
+    <div class="se-card" id="ref-stage-e">
+      <p class="se-card-title">Stage E — the statistical model</p>
+      <ol class="se-refs">
+        <li>
+          <p class="se-cite">Brooks ME, Kristensen K, van Benthem KJ, Magnusson A, Berg CW, Nielsen A, Skaug HJ, Mächler M, Bolker BM (2017). glmmTMB balances speed and flexibility among packages for zero-inflated generalized linear mixed modeling. <em>The R Journal</em> 9(2): 378–400. <a href="https://doi.org/10.32614/RJ-2017-066" target="_blank" rel="noopener">doi:10.32614/RJ-2017-066</a></p>
+          <p class="se-supports">Supports: <b>the analysis model and the power simulation.</b> The <code>nbinom2</code> family — variance increasing quadratically with the mean — is exactly the count model the simulations assume and the model the real Stage E data will be fitted with. Estimation uses Template Model Builder with a Laplace approximation for the random effects.</p>
+        </li>
+      </ol>
+      <p class="se-card-sub">The power simulations themselves are this project's own work: power_sim.py, power_sim2.py, power_sim3.py and stageE_power_glmmTMB.R. Full code sits behind every chart under <b>Sources</b>, beside this page.</p>
+    </div>
+
+    <div class="se-card" id="ref-gaps">
+      <div class="se-unverified">
+        <p class="se-card-title">One claim in the deck I could not source</p>
+        <p class="se-p"><b>“Inducible WOX5 lifted apple regeneration from about 2% to 20%.”</b> I could not find a study reporting that. What the literature does show: apple baseline transformation is roughly 0–3%; apple work exists on <em>MdWUS-1</em> (dosage-sensitive — mild upregulation helps, excessive induction browns the tissue) and on <em>MdBBM1</em>, but without that efficiency pair; and the closest matching numbers belong to maize, not apple — Lowe 2016 reports 0–2% to 25–51% with WUS2 and BBM, and a separate <em>ZmBBM2</em> report gives 3–6% to 20–21%. Before the talk, either produce the apple WOX5 source or restate the claim with the species and gene it actually belongs to. A reviewer who knows the apple literature will ask.</p>
+      </div>
+      <p class="se-card-title">Still to cite</p>
+      <ul class="se-list">
+        <li><b>The “350+ sequenced wild strains, 11 Ti and 3 Ri clades” count.</b> No consolidated tally appeared in the literature search; it most likely comes from the Goralogia 2025 review itself or from the Ti/Ri phylogeny paper above. Pin it to one of those.</li>
+        <li><b>Ochrobactrum-mediated transformation.</b> Searching found work on <em>Ensifer adhaerens</em> only, nothing on Ochrobactrum. Either find the source or drop Ochrobactrum from the Stage A sampling line.</li>
+        <li><b>The enhancing modules individually</b> — extra <em>vir</em> genes, <em>nahG</em> defense-hormone catabolism, EF-Tu / PAMP evasion, and the borrowed T3SS. Each needs its own primary citation; the Goralogia review is the route to them.</li>
+        <li><b>The benchmark strains</b> — EHA105, AGL-1, LBA4404 with ternary helper, K599, AS109, 1D1416. Stage E names them in advance, so each needs the paper establishing it as best-in-class for its species.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js" crossorigin="anonymous"></script>
+<script>window.SE_DATA = {"cv_lever":[{"cv":0.2,"se":0.265,"superior_6of8":0.54,"noninferior_8of8":0.81,"strict_rule":0.48,"revised_rule":0.81},{"cv":0.3,"se":0.281,"superior_6of8":0.4,"noninferior_8of8":0.71,"strict_rule":0.33,"revised_rule":0.71},{"cv":0.4,"se":0.301,"superior_6of8":0.25,"noninferior_8of8":0.56,"strict_rule":0.19,"revised_rule":0.56},{"cv":0.5,"se":0.326,"superior_6of8":0.12,"noninferior_8of8":0.39,"strict_rule":0.08,"revised_rule":0.39},{"cv":0.7,"se":0.384,"superior_6of8":0.03,"noninferior_8of8":0.14,"strict_rule":0.01,"revised_rule":0.14}],"glmm_check":[{"criterion":"Better in 6 of 8 species","power":1.0},{"criterion":"Not worse in all 8 species","power":1.0},{"criterion":"Full success rule","power":1.0}],"host_dependence":[{"sd_log_effect":0.0,"explants":200,"power":0.0,"interpretation":"perfectly additive (H1)"},{"sd_log_effect":0.0,"explants":400,"power":0.01,"interpretation":"perfectly additive (H1)"},{"sd_log_effect":0.0,"explants":800,"power":0.05,"interpretation":"perfectly additive (H1)"},{"sd_log_effect":0.25,"explants":200,"power":0.0,"interpretation":"mild host dependence"},{"sd_log_effect":0.25,"explants":400,"power":0.02,"interpretation":"mild host dependence"},{"sd_log_effect":0.25,"explants":800,"power":0.05,"interpretation":"mild host dependence"},{"sd_log_effect":0.5,"explants":200,"power":0.0,"interpretation":"moderate host dependence"},{"sd_log_effect":0.5,"explants":400,"power":0.02,"interpretation":"moderate host dependence"},{"sd_log_effect":0.5,"explants":800,"power":0.03,"interpretation":"moderate host dependence"},{"sd_log_effect":0.75,"explants":200,"power":0.0,"interpretation":"strong host dependence (H2)"},{"sd_log_effect":0.75,"explants":400,"power":0.01,"interpretation":"strong host dependence (H2)"},{"sd_log_effect":0.75,"explants":800,"power":0.02,"interpretation":"strong host dependence (H2)"}],"original_design":[{"baseline":"0.2%","explants":50,"effect":"1.5x","power":0.0},{"baseline":"0.2%","explants":50,"effect":"2x","power":0.0},{"baseline":"0.2%","explants":50,"effect":"3x","power":0.0},{"baseline":"0.2%","explants":100,"effect":"1.5x","power":0.0},{"baseline":"0.2%","explants":100,"effect":"2x","power":0.0},{"baseline":"0.2%","explants":100,"effect":"3x","power":0.0},{"baseline":"0.2%","explants":200,"effect":"1.5x","power":0.0},{"baseline":"0.2%","explants":200,"effect":"2x","power":0.0},{"baseline":"0.2%","explants":200,"effect":"3x","power":0.0},{"baseline":"0.2%","explants":400,"effect":"1.5x","power":0.0},{"baseline":"0.2%","explants":400,"effect":"2x","power":0.0},{"baseline":"0.2%","explants":400,"effect":"3x","power":0.01},{"baseline":"0.2%","explants":800,"effect":"1.5x","power":0.0},{"baseline":"0.2%","explants":800,"effect":"2x","power":0.0},{"baseline":"0.2%","explants":800,"effect":"3x","power":0.15},{"baseline":"1%","explants":50,"effect":"1.5x","power":0.0},{"baseline":"1%","explants":50,"effect":"2x","power":0.0},{"baseline":"1%","explants":50,"effect":"3x","power":0.0},{"baseline":"1%","explants":100,"effect":"1.5x","power":0.0},{"baseline":"1%","explants":100,"effect":"2x","power":0.0},{"baseline":"1%","explants":100,"effect":"3x","power":0.02},{"baseline":"1%","explants":200,"effect":"1.5x","power":0.0},{"baseline":"1%","explants":200,"effect":"2x","power":0.0},{"baseline":"1%","explants":200,"effect":"3x","power":0.27},{"baseline":"1%","explants":400,"effect":"1.5x","power":0.0},{"baseline":"1%","explants":400,"effect":"2x","power":0.01},{"baseline":"1%","explants":400,"effect":"3x","power":0.68},{"baseline":"1%","explants":800,"effect":"1.5x","power":0.0},{"baseline":"1%","explants":800,"effect":"2x","power":0.05},{"baseline":"1%","explants":800,"effect":"3x","power":0.87},{"baseline":"5%","explants":50,"effect":"1.5x","power":0.0},{"baseline":"5%","explants":50,"effect":"2x","power":0.0},{"baseline":"5%","explants":50,"effect":"3x","power":0.41},{"baseline":"5%","explants":100,"effect":"1.5x","power":0.0},{"baseline":"5%","explants":100,"effect":"2x","power":0.02},{"baseline":"5%","explants":100,"effect":"3x","power":0.76},{"baseline":"5%","explants":200,"effect":"1.5x","power":0.0},{"baseline":"5%","explants":200,"effect":"2x","power":0.07},{"baseline":"5%","explants":200,"effect":"3x","power":0.91},{"baseline":"5%","explants":400,"effect":"1.5x","power":0.0},{"baseline":"5%","explants":400,"effect":"2x","power":0.13},{"baseline":"5%","explants":400,"effect":"3x","power":0.95},{"baseline":"5%","explants":800,"effect":"1.5x","power":0.0},{"baseline":"5%","explants":800,"effect":"2x","power":0.17},{"baseline":"5%","explants":800,"effect":"3x","power":0.97}],"paired_6_runs":[{"design":"5% baseline, 1.5x effect","baseline":"5%","effect":"1.5x","explants":null,"power":null,"total_explants":null,"reachable":"no"},{"design":"5% baseline, 2.0x effect","baseline":"5%","effect":"2.0x","explants":400,"power":0.97,"total_explants":38400,"reachable":"yes"},{"design":"5% baseline, 3.0x effect","baseline":"5%","effect":"3.0x","explants":100,"power":0.96,"total_explants":9600,"reachable":"yes"},{"design":"1% baseline, 1.5x effect","baseline":"1%","effect":"1.5x","explants":null,"power":null,"total_explants":null,"reachable":"no"},{"design":"1% baseline, 2.0x effect","baseline":"1%","effect":"2.0x","explants":1600,"power":0.93,"total_explants":153600,"reachable":"yes"},{"design":"1% baseline, 3.0x effect","baseline":"1%","effect":"3.0x","explants":400,"power":0.93,"total_explants":38400,"reachable":"yes"},{"design":"0.2% baseline, 1.5x effect","baseline":"0.2%","effect":"1.5x","explants":null,"power":null,"total_explants":null,"reachable":"no"},{"design":"0.2% baseline, 2.0x effect","baseline":"0.2%","effect":"2.0x","explants":null,"power":null,"total_explants":null,"reachable":"no"},{"design":"0.2% baseline, 3.0x effect","baseline":"0.2%","effect":"3.0x","explants":1600,"power":0.85,"total_explants":153600,"reachable":"yes"}],"paired_vs_unpaired":[{"runs":4,"design":"unpaired","se":0.579,"per_species_superior":0.06,"superior_6of8":0.0,"noninferior_8of8":0.0,"strict_rule":0.0},{"runs":4,"design":"paired","se":0.423,"per_species_superior":0.29,"superior_6of8":0.02,"noninferior_8of8":0.03,"strict_rule":0.01},{"runs":6,"design":"unpaired","se":0.466,"per_species_superior":0.14,"superior_6of8":0.0,"noninferior_8of8":0.03,"strict_rule":0.0},{"runs":6,"design":"paired","se":0.357,"per_species_superior":0.34,"superior_6of8":0.05,"noninferior_8of8":0.09,"strict_rule":0.02},{"runs":8,"design":"unpaired","se":0.402,"per_species_superior":0.23,"superior_6of8":0.02,"noninferior_8of8":0.1,"strict_rule":0.01},{"runs":8,"design":"paired","se":0.314,"per_species_superior":0.42,"superior_6of8":0.1,"noninferior_8of8":0.21,"strict_rule":0.05},{"runs":12,"design":"unpaired","se":0.326,"per_species_superior":0.43,"superior_6of8":0.13,"noninferior_8of8":0.4,"strict_rule":0.08},{"runs":12,"design":"paired","se":0.26,"per_species_superior":0.58,"superior_6of8":0.31,"noninferior_8of8":0.55,"strict_rule":0.23},{"runs":18,"design":"unpaired","se":0.265,"per_species_superior":0.69,"superior_6of8":0.53,"noninferior_8of8":0.78,"strict_rule":0.45},{"runs":18,"design":"paired","se":0.215,"per_species_superior":0.79,"superior_6of8":0.71,"noninferior_8of8":0.88,"strict_rule":0.65}],"recommended_design":[{"design":"5% baseline, 1.5x effect","baseline":"5%","effect":"1.5x","explants":800,"power":0.97,"total_explants":153600,"reachable":"yes"},{"design":"5% baseline, 2.0x effect","baseline":"5%","effect":"2.0x","explants":100,"power":0.9,"total_explants":19200,"reachable":"yes"},{"design":"1% baseline, 1.5x effect","baseline":"1%","effect":"1.5x","explants":3200,"power":0.95,"total_explants":614400,"reachable":"yes"},{"design":"1% baseline, 2.0x effect","baseline":"1%","effect":"2.0x","explants":800,"power":0.99,"total_explants":153600,"reachable":"yes"},{"design":"0.2% baseline, 1.5x effect","baseline":"0.2%","effect":"1.5x","explants":null,"power":null,"total_explants":null,"reachable":"no"},{"design":"0.2% baseline, 2.0x effect","baseline":"0.2%","effect":"2.0x","explants":3200,"power":0.97,"total_explants":614400,"reachable":"yes"}],"revised_rule_designs":[{"design":"5% baseline, 2x effect","baseline":"5%","effect":"2.0x","runs":12,"cv":0.4,"explants":100,"power":0.94,"total_explants":19200},{"design":"5% baseline, 3x effect","baseline":"5%","effect":"3.0x","runs":12,"cv":0.4,"explants":100,"power":1.0,"total_explants":19200},{"design":"1% baseline, 2x effect","baseline":"1%","effect":"2.0x","runs":12,"cv":0.4,"explants":400,"power":0.9,"total_explants":76800},{"design":"1% baseline, 3x effect","baseline":"1%","effect":"3.0x","runs":12,"cv":0.4,"explants":100,"power":0.87,"total_explants":19200},{"design":"0.2% baseline, 2x effect","baseline":"0.2%","effect":"2.0x","runs":12,"cv":0.4,"explants":1600,"power":0.83,"total_explants":307200},{"design":"0.2% baseline, 3x effect","baseline":"0.2%","effect":"3.0x","runs":12,"cv":0.4,"explants":800,"power":0.98,"total_explants":153600}],"runs_lever":[{"runs":6,"se":0.467,"per_species_superior":0.15,"superior_6of8":0.0,"noninferior_8of8":0.03,"strict_rule":0.0,"revised_rule":0.03},{"runs":9,"se":0.378,"per_species_superior":0.28,"superior_6of8":0.03,"noninferior_8of8":0.16,"strict_rule":0.02,"revised_rule":0.16},{"runs":12,"se":0.326,"per_species_superior":0.42,"superior_6of8":0.13,"noninferior_8of8":0.4,"strict_rule":0.09,"revised_rule":0.4},{"runs":18,"se":0.265,"per_species_superior":0.69,"superior_6of8":0.52,"noninferior_8of8":0.78,"strict_rule":0.44,"revised_rule":0.78},{"runs":24,"se":0.229,"per_species_superior":0.86,"superior_6of8":0.84,"noninferior_8of8":0.94,"strict_rule":0.79,"revised_rule":0.94},{"runs":36,"se":0.187,"per_species_superior":0.98,"superior_6of8":0.99,"noninferior_8of8":1.0,"strict_rule":0.99,"revised_rule":1.0}],"se_floor":[{"explants":100,"events":6,"se":0.602},{"explants":200,"events":12,"se":0.467},{"explants":400,"events":24,"se":0.387},{"explants":800,"events":48,"se":0.341},{"explants":1600,"events":96,"se":0.316},{"explants":3200,"events":192,"se":0.303},{"explants":6400,"events":384,"se":0.296}],"timeline":[{"stage":"Permits","label":"IBC + APHIS","start":0,"end":6,"gate":"Cleared before armed-strain work","track":-1},{"stage":"Stage 0","label":"Scorecard","start":0,"end":2,"gate":"Pre-registered","track":0},{"stage":"Stage A","label":"Tournament","start":1,"end":10,"gate":"One chassis + backup","track":1},{"stage":"Stage B","label":"Build ladder","start":10,"end":30,"gate":"Clean genome per version","track":2},{"stage":"Stage C","label":"Stacking","start":18,"end":34,"gate":"2x delivery, no necrosis","track":3},{"stage":"Stage D","label":"Regeneration","start":24,"end":40,"gate":"Fertile, normal T1","track":4},{"stage":"Stage E","label":"Universality","start":36,"end":46,"gate":"Universality index","track":5}],"which_binds":[{"explants":100,"composite":0.0,"superior_6of8":0.0,"noninferior_8of8":0.0,"per_species_superior":0.04},{"explants":200,"composite":0.0,"superior_6of8":0.0,"noninferior_8of8":0.03,"per_species_superior":0.15},{"explants":400,"composite":0.01,"superior_6of8":0.03,"noninferior_8of8":0.13,"per_species_superior":0.27},{"explants":800,"composite":0.05,"superior_6of8":0.09,"noninferior_8of8":0.28,"per_species_superior":0.38},{"explants":1600,"composite":0.11,"superior_6of8":0.16,"noninferior_8of8":0.42,"per_species_superior":0.46}]};</script>
+<script>
+/* Standalone replacement for the Artifact dashboard runtime.
+ *
+ * The page uses exactly four entry points:
+ *   dash.draw(name, fn)  register a drawing and render it into [data-draw=name]
+ *   dash.draw(name)      re-render an already-registered drawing
+ *   dash.data(id)        {status, data} for an inlined dataset
+ *   dash.colors          categorical palette, indexed by series
+ *   dash.setLink(id)     reflect the open chapter in the URL
+ *
+ * SE_DATA is injected above this script by the build.
+ */
+(function () {
+  'use strict';
+
+  var registry = Object.create(null);
+  var DATA = window.SE_DATA || {};
+
+  function nodes(name) {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('[data-draw="' + name + '"]')
+    );
+  }
+
+  function render(name) {
+    var fn = registry[name];
+    if (!fn) return;
+    nodes(name).forEach(function (el) {
+      try {
+        fn(el);
+      } catch (err) {
+        // A failed drawing must not take the rest of the page down.
+        console.error('drawing "' + name + '" failed:', err);
+        el.classList.remove('dash-skeleton');
+      }
+    });
+  }
+
+  window.dash = {
+    // Categorical palette. Plain hex, so d3.color() can parse these — unlike
+    // the var(--...) strings the artifact runtime handed out.
+    colors: [
+      '#4f7cc4', '#c4703f', '#3f9b77', '#9268b4',
+      '#c2544c', '#7d8a33', '#3a8fa8', '#b0678a'
+    ],
+
+    data: function (id) {
+      var rows = DATA[id];
+      if (!rows) {
+        console.error('dataset "' + id + '" is not bundled');
+        return { status: 'error', data: null };
+      }
+      return { status: 'ok', data: rows };
+    },
+
+    draw: function (name, fn) {
+      if (typeof fn === 'function') registry[name] = fn;
+      render(name);
+    },
+
+    setLink: function (id) {
+      try {
+        history.replaceState(null, '', '#' + id);
+      } catch (err) {
+        /* file:// and some embeds disallow replaceState; the rail still works. */
+      }
+    }
+  };
+
+  /* The host re-ran a drawing whenever its container resized. That matters more
+   * here than it first appears: chapters are toggled with [hidden], so a chart
+   * inside a closed chapter measures zero width at first paint and would keep
+   * that wrong width forever. A per-element ResizeObserver covers both cases —
+   * window resize and a chapter being revealed — and nothing else needs to know.
+   *
+   * Only a *width* change triggers a redraw. Drawings change their container's
+   * height, so observing height would loop. */
+  var lastWidth = new WeakMap();
+  var queued = new Set();
+  var timer = null;
+
+  function flush() {
+    timer = null;
+    var names = Array.from(queued);
+    queued.clear();
+    names.forEach(render);
+  }
+
+  if (typeof ResizeObserver === 'function') {
+    var ro = new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var el = entry.target;
+        var w = Math.round(el.clientWidth);
+        if (w === 0) return;                 // still hidden; wait until shown
+        if (lastWidth.get(el) === w) return; // height-only change, ignore
+        lastWidth.set(el, w);
+        var name = el.getAttribute('data-draw');
+        if (name && registry[name]) queued.add(name);
+      });
+      if (queued.size && !timer) timer = setTimeout(flush, 120);
+    });
+    document.querySelectorAll('[data-draw]').forEach(function (el) {
+      ro.observe(el);
+    });
+  } else {
+    // Fallback for very old browsers: redraw everything on window resize.
+    window.addEventListener('resize', function () {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        timer = null;
+        Object.keys(registry).forEach(render);
+      }, 160);
+    });
+  }
+}());
+
+</script>
+<script>
+
+(function () {
+  const pct = (v) => (v == null || isNaN(v)) ? '—' : d3.format('.0%')(v);
+  const SE_FLOOR = Math.sqrt(2 * 0.25 / 6); // design constant: 2 arms, CV 0.5, 6 runs
+
+  window.seLine = function (el, o) {
+    const rows = o.rows;
+    el.replaceChildren();
+    const W = Math.max(230, el.clientWidth || 300);
+    const H = o.height || 230;
+    const m = { t: 10, r: 14, b: 38, l: o.left || 44 };
+    if (o.legend !== false) {
+      const lg = document.createElement('div');
+      lg.className = 'se-legend';
+      o.series.forEach((s, i) => {
+        const sp = document.createElement('span');
+        const sw = document.createElement('i');
+        sw.style.background = dash.colors[s.color ?? i];
+        sp.append(sw, document.createTextNode(s.label));
+        lg.append(sp);
+      });
+      el.append(lg);
+    }
+    const xs = Array.from(new Set(rows.map((d) => d[o.x]))).sort((a, b) => a - b);
+    const x = (o.xLog ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(xs)).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain(o.yDomain || [0, 1]).range([H - m.b, m.t]);
+    const svg = d3.select(el).append('svg')
+      .attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', o.aria);
+    svg.append('g').attr('class', 'se-grid').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(''));
+    const yFmt = o.yFmt || d3.format('.0%');
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(yFmt));
+    let tv = xs;
+    const maxTicks = Math.max(3, Math.floor((W - m.l - m.r) / 46));
+    if (tv.length > maxTicks) tv = tv.filter((_, i) => i % Math.ceil(tv.length / maxTicks) === 0 || i === tv.length - 1);
+    const xFmt = o.xFmt || d3.format(',');
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).tickValues(tv).tickFormat(xFmt).tickSizeOuter(0));
+    svg.append('text').attr('x', (m.l + W - m.r) / 2).attr('y', H - 4).attr('text-anchor', 'middle').text(o.xLabel);
+    if (o.ref) {
+      svg.append('line').attr('class', 'se-ref').attr('x1', m.l).attr('x2', W - m.r)
+        .attr('y1', y(o.ref.value)).attr('y2', y(o.ref.value)).attr('fill', 'none');
+      svg.append('text').attr('x', W - m.r).attr('y', y(o.ref.value) - 5).attr('text-anchor', 'end').text(o.ref.label);
+    }
+    o.series.forEach((s, i) => {
+      const pts = rows.filter((d) => d[s.key] != null && (!s.filter || s.filter(d)));
+      const c = dash.colors[s.color ?? i];
+      svg.append('path').datum(pts).attr('fill', 'none').attr('stroke-width', 2).style('stroke', c)
+        .attr('d', d3.line().x((d) => x(d[o.x])).y((d) => y(d[s.key])));
+      svg.append('g').selectAll('circle').data(pts).join('circle')
+        .attr('cx', (d) => x(d[o.x])).attr('cy', (d) => y(d[s.key])).attr('r', 3)
+        .style('fill', c).style('stroke', 'var(--color-panel)').attr('stroke-width', 1.5);
+    });
+    const tip = document.createElement('div');
+    tip.className = 'se-tip';
+    tip.hidden = true;
+    el.append(tip);
+    const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b)
+      .style('stroke', 'var(--cds-chart-reference)').attr('fill', 'none').style('opacity', 0);
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
+      .attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        let best = xs[0];
+        xs.forEach((v) => { if (Math.abs(x(v) - px) < Math.abs(x(best) - px)) best = v; });
+        guide.attr('x1', x(best)).attr('x2', x(best)).style('opacity', 1);
+        tip.replaceChildren();
+        const hd = document.createElement('div');
+        hd.className = 'se-tip-head';
+        hd.textContent = `${o.xName || o.xLabel}: ${xFmt(best)}`;
+        tip.append(hd);
+        o.series.forEach((s, i) => {
+          const r = rows.find((d) => d[o.x] === best && (!s.filter || s.filter(d)));
+          if (!r || r[s.key] == null) return;
+          const line = document.createElement('div');
+          const dot = document.createElement('i');
+          dot.style.background = dash.colors[s.color ?? i];
+          line.append(dot, document.createTextNode(`${s.label}: ${yFmt(r[s.key])}`));
+          tip.append(line);
+        });
+        tip.hidden = false;
+        const sb = svg.node().getBoundingClientRect();
+        const eb = el.getBoundingClientRect();
+        const left = x(best) + (sb.left - eb.left);
+        const tw = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(el.clientWidth - tw, left + 12 > el.clientWidth - tw ? left - tw - 12 : left + 12)) + 'px';
+        tip.style.top = (sb.top - eb.top + m.t) + 'px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; guide.style('opacity', 0); });
+  };
+
+  window.seState = function (el, id) {
+    const d = dash.data(id);
+    if (d.status !== 'loading') el.classList.remove('dash-skeleton');
+    if (d.status === 'ok') return d;
+    el.replaceChildren();
+    if (d.status === 'error' || d.status === 'missing') {
+      const p = document.createElement('div');
+      p.className = 'se-msg';
+      p.textContent = 'This chart could not load its data.';
+      el.append(p);
+    } else {
+      el.textContent = '—';
+    }
+    return null;
+  };
+
+  function figure(name, id, pick, fmt) {
+    dash.draw(name, (el) => {
+      const d = dash.data(id);
+      if (d.status !== 'loading') el.classList.remove('dash-skeleton');
+      if (d.status !== 'ok') { el.textContent = '—'; return; }
+      const r = d.data.find(pick);
+      el.textContent = r ? fmt(r) : '—';
+    });
+  }
+  const orig1 = (r) => r.baseline === '1%' && r.effect === '2x' && +r.explants === 800;
+  const rec1 = (r) => r.design === '1% baseline, 2.0x effect';
+  figure('lede_orig', 'original_design', orig1, (r) => pct(r.power));
+  figure('kpi_orig', 'original_design', orig1, (r) => pct(r.power));
+  figure('kpi_floor', 'se_floor', (r) => +r.explants === 6400, (r) => d3.format('.3f')(+r.se));
+  figure('kpi_runs', 'runs_lever', (r) => +r.runs === 24, (r) => pct(r.strict_rule));
+  figure('fix_before', 'paired_vs_unpaired', (r) => +r.runs === 6 && r.design === 'unpaired', (r) => pct(r.strict_rule));
+  figure('fix_after', 'recommended_design', rec1, (r) => pct(r.power));
+  figure('kpi_glmm', 'glmm_check', (r) => r.criterion === 'Full success rule', (r) => pct(r.power));
+
+  dash.draw('orig', (el) => {
+    const d = seState(el, 'original_design');
+    if (!d) return;
+    el.replaceChildren();
+    const effects = [['1.5x', '1.5× effect'], ['2x', '2× effect'], ['3x', '3× effect']];
+    const lg = document.createElement('div');
+    lg.className = 'se-legend';
+    effects.forEach(([, lab], i) => {
+      const sp = document.createElement('span');
+      const sw = document.createElement('i');
+      sw.style.background = dash.colors[i];
+      sp.append(sw, document.createTextNode(lab));
+      lg.append(sp);
+    });
+    el.append(lg);
+    const grid = document.createElement('div');
+    grid.className = 'se-multi';
+    el.append(grid);
+    const labels = { '0.2%': '0.2% baseline — recalcitrant woody', '1%': '1% baseline — typical dicot', '5%': '5% baseline — tobacco / tomato' };
+    const panels = ['0.2%', '1%', '5%'].map((b) => {
+      const wrap = document.createElement('div');
+      const t = document.createElement('p');
+      t.className = 'se-panel-title';
+      t.textContent = labels[b];
+      const c = document.createElement('div');
+      c.className = 'se-chart';
+      c.style.minHeight = '200px';
+      wrap.append(t, c);
+      grid.append(wrap);
+      return [b, c];
+    });
+    panels.forEach(([b, c]) => {
+      const byN = d3.group(d.data.filter((r) => r.baseline === b), (r) => +r.explants);
+      const rows = Array.from(byN, ([n, rs]) => {
+        const o = { explants: n };
+        rs.forEach((r) => { o[r.effect] = +r.power; });
+        return o;
+      });
+      seLine(c, {
+        rows, x: 'explants', xLog: true, height: 200, legend: false, left: 40,
+        xLabel: 'Explants per arm per run', xName: 'Explants',
+        series: effects.map(([k, lab]) => ({ key: k, label: lab })),
+        ref: { value: 0.8, label: '80%' },
+        aria: `Power against explants at ${b} baseline for 1.5x, 2x and 3x effects`,
+      });
+    });
+  });
+
+  dash.draw('binds', (el) => {
+    const d = seState(el, 'which_binds');
+    if (!d) return;
+    seLine(el, {
+      rows: d.data.map((r) => ({ ...r, explants: +r.explants })), x: 'explants', xLog: true,
+      xLabel: 'Explants per arm per run', xName: 'Explants',
+      series: [
+        { key: 'composite', label: 'Full rule' },
+        { key: 'superior_6of8', label: 'Superior 6 of 8' },
+        { key: 'noninferior_8of8', label: 'Non-inferior 8 of 8' },
+        { key: 'per_species_superior', label: 'Superior, one species' },
+      ],
+      ref: { value: 0.8, label: '80%' },
+      aria: 'Power of each criterion in the success rule against explants',
+    });
+  });
+
+  dash.draw('floor', (el) => {
+    const d = seState(el, 'se_floor');
+    if (!d) return;
+    seLine(el, {
+      rows: d.data.map((r) => ({ ...r, explants: +r.explants, se: +r.se })), x: 'explants', xLog: true,
+      yDomain: [0, 0.7], yFmt: d3.format('.2f'),
+      xLabel: 'Explants per arm per run', xName: 'Explants',
+      series: [{ key: 'se', label: 'SE of log rate ratio' }],
+      ref: { value: SE_FLOOR, label: 'floor 0.289' },
+      aria: 'Standard error falls with explants then levels off near 0.29',
+    });
+  });
+
+  dash.draw('runs', (el) => {
+    const d = seState(el, 'runs_lever');
+    if (!d) return;
+    seLine(el, {
+      rows: d.data.map((r) => ({ ...r, runs: +r.runs })), x: 'runs',
+      xLabel: 'Independent runs per arm', xName: 'Runs',
+      series: [{ key: 'strict_rule', label: 'Full rule' }, { key: 'revised_rule', label: 'Revised rule' }],
+      ref: { value: 0.8, label: '80%' },
+      aria: 'Power rises steeply with the number of independent runs',
+    });
+  });
+
+  dash.draw('cv', (el) => {
+    const d = seState(el, 'cv_lever');
+    if (!d) return;
+    seLine(el, {
+      rows: d.data.map((r) => ({ ...r, cv: +r.cv })), x: 'cv',
+      xLabel: 'Run-to-run CV', xName: 'CV', xFmt: d3.format('.1f'),
+      series: [{ key: 'strict_rule', label: 'Full rule' }, { key: 'revised_rule', label: 'Revised rule' }],
+      ref: { value: 0.8, label: '80%' },
+      aria: 'Power falls as run-to-run variability rises',
+    });
+  });
+
+  dash.draw('paired', (el) => {
+    const d = seState(el, 'paired_vs_unpaired');
+    if (!d) return;
+    seLine(el, {
+      rows: d.data.map((r) => ({ ...r, runs: +r.runs })), x: 'runs',
+      xLabel: 'Runs per arm', xName: 'Runs',
+      series: [
+        { key: 'strict_rule', label: 'Unpaired', filter: (r) => r.design === 'unpaired', color: 0 },
+        { key: 'strict_rule', label: 'Paired', filter: (r) => r.design === 'paired', color: 1 },
+      ],
+      ref: { value: 0.8, label: '80%' },
+      aria: 'Paired designs reach higher power than unpaired at every run count',
+    });
+  });
+
+  // Pipeline timeline: one bar per stage across project months
+  dash.draw('timeline', (el) => {
+    const d = seState(el, 'timeline');
+    if (!d) return;
+    el.replaceChildren();
+    const rows = d.data.slice().sort((a, b) => (+a.track) - (+b.track));
+    const W = Math.max(250, el.clientWidth || 300);
+    const rowH = 30;
+    const svg = d3.select(el).append('svg')
+      .attr('role', 'img')
+      .attr('aria-label', 'Timeline of the six pipeline stages across 46 project months, with Stage D overlapping B and C');
+    const tmp = svg.append('g');
+    let lw = 0;
+    rows.forEach((r) => { lw = Math.max(lw, tmp.append('text').text(r.stage).node().getComputedTextLength()); });
+    tmp.remove();
+    const m = { l: Math.min(lw + 10, W * 0.3), r: 8, t: 6, b: 34 };
+    const H = rows.length * rowH + m.t + m.b;
+    svg.attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`);
+    const maxM = d3.max(rows, (r) => +r.end);
+    const x = d3.scaleLinear().domain([0, maxM]).range([m.l, W - m.r]);
+    const yearTicks = d3.range(0, maxM + 1, 12);
+    svg.append('g').attr('class', 'se-grid').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).tickValues(yearTicks).tickSize(-(H - m.t - m.b)).tickFormat(''));
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).tickValues(yearTicks).tickFormat((v) => v === 0 ? 'start' : 'yr ' + (v / 12)).tickSizeOuter(0));
+    svg.append('text').attr('x', (m.l + W - m.r) / 2).attr('y', H - 4).attr('text-anchor', 'middle').text('Months from project start');
+    const tip = document.createElement('div');
+    tip.className = 'se-tip';
+    tip.hidden = true;
+    el.append(tip);
+    rows.forEach((r, i) => {
+      const yy = m.t + i * rowH;
+      const x0 = x(+r.start), x1 = x(+r.end);
+      svg.append('text').attr('x', m.l - 8).attr('y', yy + rowH / 2).attr('dy', '0.35em')
+        .attr('text-anchor', 'end').text(r.stage);
+      const bar = svg.append('rect').attr('x', x0).attr('y', yy + 6).attr('rx', 3)
+        .attr('width', Math.max(3, x1 - x0)).attr('height', rowH - 12)
+        .style('fill', dash.colors[i % dash.colors.length]).style('cursor', 'default');
+      const lab = String(r.label);
+      const room = (x1 - x0) - 12;
+      const t = svg.append('text').attr('y', yy + rowH / 2).attr('dy', '0.35em').text(lab);
+      if (t.node().getComputedTextLength() <= room) {
+        t.attr('x', x0 + 6).style('fill', 'var(--color-bg)');
+      } else if (x1 + 6 + t.node().getComputedTextLength() < W - m.r) {
+        t.attr('x', x1 + 6);
+      } else {
+        t.remove();
+      }
+      bar.on('pointerenter', (ev) => {
+        tip.replaceChildren();
+        const h = document.createElement('div');
+        h.className = 'se-tip-head';
+        h.textContent = `${r.stage} · ${r.label}`;
+        const a = document.createElement('div');
+        a.textContent = `Months ${r.start}–${r.end}`;
+        const b = document.createElement('div');
+        b.textContent = `Gate: ${r.gate}`;
+        tip.append(h, a, b);
+        tip.hidden = false;
+        const eb = el.getBoundingClientRect();
+        const tw = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(el.clientWidth - tw, x0)) + 'px';
+        tip.style.top = (yy + rowH + 4) + 'px';
+      }).on('pointerleave', () => { tip.hidden = true; });
+    });
+  });
+
+  dash.draw('host', (el) => {
+    const d = seState(el, 'host_dependence');
+    if (!d) return;
+    const rows = Array.from(d3.group(d.data, (r) => +r.sd_log_effect), ([s, rs]) => {
+      const o = { sd: s };
+      rs.forEach((r) => { o['n' + r.explants] = +r.power; });
+      return o;
+    });
+    seLine(el, {
+      rows, x: 'sd', xFmt: d3.format('.2f'),
+      xLabel: 'Spread of true effect between species (SD of log effect)', xName: 'Spread',
+      series: [{ key: 'n200', label: '200 explants' }, { key: 'n400', label: '400 explants' }, { key: 'n800', label: '800 explants' }],
+      ref: { value: 0.8, label: '80%' },
+      aria: 'Power of the original design stays near zero at every level of host dependence',
+    });
+  });
+
+  dash.draw('glmm', (el) => {
+    const d = seState(el, 'glmm_check');
+    if (!d) return;
+    el.replaceChildren();
+    const rows = d.data;
+    const W = Math.max(260, el.clientWidth || 300);
+    const rowH = 34;
+    const H = rows.length * rowH + 30;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'R glmmTMB power for each criterion of the success rule');
+    const tmp = svg.append('g');
+    let lw = 0;
+    rows.forEach((r) => { lw = Math.max(lw, tmp.append('text').text(r.criterion).node().getComputedTextLength()); });
+    tmp.remove();
+    const m = { l: Math.min(lw + 12, W * 0.48), r: 46, t: 4, b: 22 };
+    const x = d3.scaleLinear().domain([0, 1]).range([m.l, W - m.r]);
+    svg.append('g').attr('class', 'se-grid').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).ticks(5).tickSize(-(H - m.t - m.b)).tickFormat(''));
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('.0%')).tickSizeOuter(0));
+    rows.forEach((r, i) => {
+      const yy = m.t + i * rowH;
+      svg.append('text').attr('x', m.l - 8).attr('y', yy + rowH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(r.criterion);
+      svg.append('rect').attr('x', m.l).attr('y', yy + 7).attr('height', rowH - 14)
+        .attr('width', Math.max(0, x(+r.power) - m.l)).attr('rx', 3)
+        .style('fill', r.criterion === 'Full success rule' ? dash.colors[1] : dash.colors[0]);
+      svg.append('text').attr('x', x(+r.power) + 6).attr('y', yy + rowH / 2).attr('dy', '0.35em').text(pct(+r.power));
+    });
+    svg.append('line').attr('class', 'se-ref').attr('x1', x(0.8)).attr('x2', x(0.8))
+      .attr('y1', m.t).attr('y2', H - m.b).attr('fill', 'none');
+  });
+
+  function fillTable(tb, id, cols, pillFn) {
+    const d = dash.data(id);
+    tb.replaceChildren();
+    if (d.status !== 'ok') return;
+    d.data.forEach((r) => {
+      const tr = document.createElement('tr');
+      cols.forEach(([f, fmt, cls]) => {
+        const td = document.createElement('td');
+        td.textContent = fmt(r[f], r);
+        if (cls) td.className = cls;
+        tr.append(td);
+      });
+      if (pillFn) {
+        const [txt, cls] = pillFn(r);
+        const td = document.createElement('td');
+        const pill = document.createElement('span');
+        pill.className = 'se-pill ' + cls;
+        pill.textContent = txt;
+        td.append(pill);
+        tr.append(td);
+      }
+      tb.append(tr);
+    });
+  }
+  const ident = (v) => v;
+  const intF = (v) => (v == null ? '—' : d3.format(',')(v));
+  const explF = (v) => (v == null ? '> 3,200' : intF(v));
+  const verdict = (r) => r.reachable === 'no' ? ['Not reachable', 'se-bad']
+    : (r.total_explants > 300000 ? ['Very large', 'se-warn'] : ['Feasible', 'se-ok']);
+  dash.draw('rec_table', (tb) => fillTable(tb, 'recommended_design', [
+    ['design', ident], ['explants', explF, 'num'], ['power', pct, 'num'], ['total_explants', intF, 'num'],
+  ], verdict));
+  dash.draw('paired6_table', (tb) => fillTable(tb, 'paired_6_runs', [
+    ['design', ident], ['explants', explF, 'num'], ['power', pct, 'num'],
+  ], verdict));
+  dash.draw('revised_table', (tb) => fillTable(tb, 'revised_rule_designs', [
+    ['design', ident], ['runs', intF, 'num'], ['explants', intF, 'num'], ['power', pct, 'num'],
+  ]));
+
+  // ---- interactive chassis builder ---------------------------------------
+  // Page state, not data: which rung the viewer is looking at.
+  window.seBuild = { step: 0, wrong: false };
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function feat(label, state) {
+    const n = el('span', 'se-feat', label);
+    if (state) n.dataset.s = state;
+    return n;
+  }
+  function replicon(name, note) {
+    const box = el('div', 'se-replicon');
+    const h = el('p', 'se-rep-name');
+    h.append(document.createTextNode(name));
+    if (note) h.append(el('em', null, note));
+    const row = el('div', 'se-feats');
+    box.append(h, row);
+    return { box, row };
+  }
+
+  // Cell-level schematic: the bacterium, its replicons, the injection channel,
+  // and the plant cell receiving the cargo. Geometry is computed from the
+  // container width so it reflows instead of shrinking the type.
+  dash.draw('cell', (host) => {
+    host.classList.remove('dash-skeleton');
+    const s = window.seBuild.step;
+    host.replaceChildren();
+    const W = Math.max(250, host.clientWidth || 320);
+    const stack = W < 540;
+    const H = stack ? 430 : 300;
+    const FS = 11, FSL = 10;
+
+    const svg = d3.select(host).append('svg')
+      .attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img')
+      .attr('aria-label', s === 0
+        ? 'A wild Agrobacterium injecting its tumour genes into a plant cell nucleus, causing a gall'
+        : 'A disarmed Agrobacterium injecting cargo DNA from a binary vector into a plant cell nucleus, with no disease');
+
+    const tip = document.createElement('div');
+    tip.className = 'se-tip';
+    tip.hidden = true;
+    host.append(tip);
+    function hoverable(sel, title, note) {
+      sel.on('pointerenter', function () {
+        tip.replaceChildren();
+        const h = el('div', 'se-tip-head', title);
+        tip.append(h);
+        if (note) tip.append(el('div', null, note));
+        tip.hidden = false;
+        const b = this.getBoundingClientRect();
+        const hb = host.getBoundingClientRect();
+        const tw = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(host.clientWidth - tw, b.left - hb.left + b.width / 2 - tw / 2)) + 'px';
+        tip.style.top = Math.max(0, b.top - hb.top - tip.offsetHeight - 6) + 'px';
+      }).on('pointerleave', () => { tip.hidden = true; });
+    }
+
+    // ---- geometry ----
+    let bact, plant, chan;
+    if (stack) {
+      bact = { x: 6, y: 24, w: W - 12, h: 190 };
+      chan = { vertical: true, x: W / 2, y0: bact.y + bact.h, y1: bact.y + bact.h + 46 };
+      plant = { x: 6, y: chan.y1, w: W - 12, h: H - chan.y1 - 10 };
+    } else {
+      const bw = Math.round(W * 0.56);
+      bact = { x: 6, y: 26, w: bw, h: H - 60 };
+      chan = { vertical: false, y: 26 + (H - 60) / 2, x0: bact.x + bact.w, x1: bact.x + bact.w + Math.round(W * 0.08) };
+      plant = { x: chan.x1, y: 26, w: W - chan.x1 - 6, h: H - 60 };
+    }
+
+    // ---- plant cell ----
+    const pg = svg.append('g');
+    const gall = s === 0;
+    pg.append('rect')
+      .attr('x', plant.x).attr('y', plant.y).attr('width', plant.w).attr('height', plant.h)
+      .attr('rx', 10)
+      .style('fill', 'none')
+      .style('stroke', gall ? 'var(--color-bad)' : 'var(--cds-chart-axis)')
+      .attr('stroke-width', gall ? 2 : 1.5);
+    pg.append('text')
+      .attr('x', plant.x + 10).attr('y', plant.y + 15)
+      .attr('class', 'se-cell-label').style('font-size', FSL + 'px')
+      .text('Plant cell');
+    const nuc = { cx: plant.x + plant.w / 2, cy: plant.y + plant.h / 2 + 6, r: Math.min(44, plant.w / 3.2, plant.h / 3) };
+    pg.append('circle')
+      .attr('cx', nuc.cx).attr('cy', nuc.cy).attr('r', nuc.r)
+      .style('fill', 'var(--color-panel)').style('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 1.2);
+    pg.append('text')
+      .attr('x', nuc.cx).attr('y', nuc.cy - nuc.r - 5).attr('text-anchor', 'middle')
+      .style('font-size', FSL + 'px').text('nucleus');
+    // integrated DNA inside the nucleus
+    const ins = pg.append('g');
+    ins.append('line')
+      .attr('x1', nuc.cx - nuc.r * 0.6).attr('x2', nuc.cx + nuc.r * 0.6)
+      .attr('y1', nuc.cy).attr('y2', nuc.cy)
+      .style('stroke', 'var(--cds-chart-muted)').attr('stroke-width', 2);
+    ins.append('rect')
+      .attr('x', nuc.cx - nuc.r * 0.22).attr('y', nuc.cy - 4)
+      .attr('width', nuc.r * 0.44).attr('height', 8).attr('rx', 2)
+      .style('fill', s === 0 ? 'var(--color-bad)' : 'var(--color-ok)');
+    hoverable(ins, s === 0 ? 'Tumour genes, integrated' : 'Your gene, integrated',
+      s === 0 ? 'Auxin, cytokinin and opine genes now sit in the plant genome.'
+              : 'Single-copy insertion is the Stage E endpoint.');
+    if (gall) {
+      [[0.26, 0.2], [0.5, 0.12], [0.74, 0.22]].forEach(([fx, fy]) => {
+        pg.append('circle')
+          .attr('cx', plant.x + plant.w * fx)
+          .attr('cy', plant.y + plant.h * fy + (stack ? 14 : 0))
+          .attr('r', 9).style('fill', 'var(--color-bad)').style('opacity', .3);
+      });
+      pg.append('text')
+        .attr('x', nuc.cx).attr('y', plant.y + plant.h - 10).attr('text-anchor', 'middle')
+        .style('font-size', FS + 'px').style('fill', 'var(--color-bad)')
+        .text('uncontrolled growth → gall');
+    } else {
+      pg.append('text')
+        .attr('x', nuc.cx).attr('y', plant.y + plant.h - 10).attr('text-anchor', 'middle')
+        .style('font-size', FS + 'px').style('fill', 'var(--color-ok)')
+        .text(s >= 4 ? 'transformed, and more often' : 'transformed, healthy');
+    }
+
+    // ---- injection channel (the vir machine) ----
+    const boosted = s >= 4;
+    const cg = svg.append('g');
+    const chanStroke = s === 0 ? 'var(--color-bad)' : 'var(--color-ok)';
+    const chanW = boosted ? 4 : 2.5;
+    let chanPath;
+    if (chan.vertical) {
+      chanPath = cg.append('line').attr('x1', chan.x).attr('x2', chan.x).attr('y1', chan.y0).attr('y2', chan.y1);
+    } else {
+      chanPath = cg.append('line').attr('y1', chan.y).attr('y2', chan.y).attr('x1', chan.x0).attr('x2', chan.x1);
+    }
+    chanPath.style('stroke', 'var(--cds-chart-axis)').attr('stroke-width', boosted ? 11 : 9).attr('stroke-linecap', 'round');
+    const strand = chan.vertical
+      ? cg.append('line').attr('x1', chan.x).attr('x2', chan.x).attr('y1', chan.y0).attr('y2', chan.y1)
+      : cg.append('line').attr('y1', chan.y).attr('y2', chan.y).attr('x1', chan.x0).attr('x2', chan.x1);
+    strand.style('stroke', chanStroke).attr('stroke-width', chanW)
+      .attr('stroke-dasharray', '5 7').attr('stroke-linecap', 'round')
+      .attr('class', 'se-strand-anim');
+    hoverable(cg, 'The vir machine — the injection channel',
+      boosted ? 'Extra vir genes and T-DNA dosage modules widen the flow.' : 'Built by the vir genes. It grabs whatever lies between the two borders.');
+    cg.append('text')
+      .attr('x', chan.vertical ? chan.x + 12 : (chan.x0 + chan.x1) / 2)
+      .attr('y', chan.vertical ? (chan.y0 + chan.y1) / 2 : chan.y - 14)
+      .attr('text-anchor', chan.vertical ? 'start' : 'middle')
+      .style('font-size', FSL + 'px').style('fill', boosted ? 'var(--color-ok)' : 'var(--color-fg-muted)')
+      .text(boosted ? 'vir ⊕ boosted' : 'vir');
+
+    // ---- bacterium ----
+    const bg = svg.append('g');
+    bg.append('rect')
+      .attr('x', bact.x).attr('y', bact.y).attr('width', bact.w).attr('height', bact.h)
+      .attr('rx', Math.min(bact.h / 2, 60))
+      .style('fill', 'var(--color-panel)').style('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 1.5);
+    bg.append('text')
+      .attr('x', bact.x + 16).attr('y', bact.y + 16)
+      .attr('class', 'se-cell-label').style('font-size', FSL + 'px')
+      .text(s === 0 ? 'Agrobacterium — wild' : 'Agrobacterium — chassis');
+
+    // replicon loops as donuts with feature arcs
+    const arc = d3.arc();
+    function loop(cx, cy, r, name, feats, thick) {
+      const g = bg.append('g');
+      const w = thick || 7;
+      g.append('circle').attr('cx', cx).attr('cy', cy).attr('r', r)
+        .style('fill', 'none').style('stroke', 'var(--cds-chart-muted)').attr('stroke-width', w);
+      feats.forEach((f) => {
+        const a = g.append('path').attr('class', 'se-arc')
+          .attr('transform', `translate(${cx},${cy})`)
+          .attr('d', arc({
+            innerRadius: r - w / 2, outerRadius: r + w / 2,
+            startAngle: f.a0 * Math.PI / 180, endAngle: f.a1 * Math.PI / 180,
+          }))
+          .style('fill', f.color)
+          .style('opacity', f.off ? 0.35 : 1);
+        hoverable(a, f.title, f.note);
+        if (f.off) {
+          const mid = (f.a0 + f.a1) / 2 * Math.PI / 180;
+          g.append('line')
+            .attr('x1', cx + Math.sin(mid) * (r - w)).attr('y1', cy - Math.cos(mid) * (r - w))
+            .attr('x2', cx + Math.sin(mid) * (r + w)).attr('y2', cy - Math.cos(mid) * (r + w))
+            .style('stroke', 'var(--color-fg)').attr('stroke-width', 1.5);
+        }
+      });
+      g.append('text').attr('x', cx).attr('y', cy + 4).attr('text-anchor', 'middle')
+        .style('font-size', FSL + 'px').text(name);
+      return g;
+    }
+
+    const OK = 'var(--color-ok)', BAD = 'var(--color-bad)', MUT = 'var(--cds-chart-muted)';
+    // chromosome
+    const chrFeats = [];
+    if (s >= 4) {
+      for (let i = 0; i < 5; i++) {
+        chrFeats.push({ a0: -70 + i * 15, a1: -70 + i * 15 + 12, color: OK, title: `Module ${i + 1}`, note: 'Installed at the landing pad, marker recycled after each round.' });
+      }
+    } else if (s >= 2) {
+      chrFeats.push({ a0: -70, a1: -10, color: MUT, title: 'Landing pad — empty', note: 'A known address, waiting for the modules.' });
+    } else {
+      chrFeats.push({ a0: -70, a1: -10, color: MUT, title: 'pgl / picA', note: 'A harmless locus. This is where the landing pad will go.' });
+    }
+    chrFeats.push({ a0: 40, a1: 70, color: s >= 3 ? MUT : OK, off: s >= 3, title: 'thyA', note: s >= 3 ? 'Inactivated — the strain now needs thymidine supplied.' : 'Makes thymidine, a DNA building block.' });
+    chrFeats.push({ a0: 100, a1: 130, color: s >= 5 ? MUT : OK, off: s >= 5, title: 'recA', note: s >= 5 ? 'Inactivated — repeats can no longer recombine out.' : 'Homologous recombination. Needed to build rungs 1 to 4.' });
+    const cR = stack ? 52 : Math.min(56, bact.h / 3.4);
+    const cx1 = stack ? bact.x + bact.w * 0.26 : bact.x + bact.w * 0.3;
+    const cy1 = bact.y + bact.h * 0.5;
+    loop(cx1, cy1, cR, 'chromosome', chrFeats);
+
+    // Ti plasmid
+    const tiFeats = [];
+    if (s === 0) {
+      tiFeats.push({ a0: -60, a1: 10, color: BAD, title: 'T-DNA — tumour genes', note: 'Auxin, cytokinin and opine synthesis. This is the cargo being injected.' });
+    } else {
+      tiFeats.push({ a0: -60, a1: 10, color: MUT, title: 'T-DNA slot — emptied', note: 'The oncogenes are gone. The machine has nothing of its own left to send.' });
+    }
+    tiFeats.push({ a0: 60, a1: 150, color: OK, title: 'vir genes', note: 'They build the injection channel. Kept at every rung.' });
+    const tR = stack ? 34 : Math.min(38, bact.h / 5);
+    const tx = stack ? bact.x + bact.w * 0.63 : bact.x + bact.w * 0.72;
+    const ty = s >= 1 ? bact.y + bact.h * 0.34 : bact.y + bact.h * 0.5;
+    loop(tx, ty, tR, 'Ti', tiFeats, 6);
+
+    // binary vector, from rung 1
+    if (s >= 1) {
+      const bR = stack ? 24 : Math.min(27, bact.h / 7);
+      loop(tx, bact.y + bact.h * 0.73, bR, 'cargo', [
+        { a0: -50, a1: 50, color: OK, title: 'Your gene, between the two borders', note: 'The machine reads only the borders, so it carries this instead.' },
+      ], 5);
+    }
+
+    // thymidine dependency, from rung 3
+    if (s >= 3) {
+      const ax = bact.x + 14, ay = bact.y + bact.h - 12;
+      const g = bg.append('g');
+      g.append('text').attr('x', ax).attr('y', ay).style('font-size', FSL + 'px')
+        .style('fill', 'var(--color-warn)').text('+ thymidine required');
+      hoverable(g, 'Thymidine must be supplied', 'Without it the strain cannot grow — containment, and no overgrowth of explants.');
+    }
+    if (s >= 5) {
+      const g = bg.append('g');
+      g.append('text').attr('x', cx1).attr('y', cy1 + cR + 16).attr('text-anchor', 'middle')
+        .style('font-size', FSL + 'px').style('fill', 'var(--color-ok)').text('modules locked');
+      hoverable(g, 'Repeats locked', 'With recA gone the five cassettes cannot recombine out.');
+    }
+  });
+
+  dash.draw('genome', (host) => {
+    host.classList.remove('dash-skeleton');
+    const s = window.seBuild.step;
+    host.replaceChildren();
+    const wrap = el('div', 'se-genome');
+
+    // --- chromosome
+    const chr = replicon('Chromosome', s >= 2 ? 'pgl / picA locus now carries the landing pad' : null);
+    chr.row.append(feat('…', 'empty'));
+    if (s >= 4) {
+      chr.row.append(feat('⟦ landing pad', 'new'));
+      for (let i = 1; i <= 5; i++) chr.row.append(feat('module ' + i, 'module'));
+      chr.row.append(feat('⟧', 'new'));
+    } else if (s >= 2) {
+      chr.row.append(feat('⟦ landing pad — empty ⟧', s === 2 ? 'new' : null));
+    } else {
+      chr.row.append(feat('pgl / picA', 'empty'));
+    }
+    chr.row.append(feat('thyA', s >= 3 ? 'off' : null));
+    chr.row.append(feat('recA', s >= 5 ? 'off' : null));
+    chr.row.append(feat('…', 'empty'));
+    wrap.append(chr.box);
+
+    // --- Ti plasmid
+    const ti = replicon(s >= 1 ? 'Ti plasmid — disarmed, now a vir helper' : 'Ti plasmid — the weapon');
+    const td = el('div', 'se-tdna');
+    td.append(el('span', 'se-border', '▏border'));
+    if (s === 0) {
+      td.append(feat('auxin genes', 'bad'), feat('cytokinin gene', 'bad'), feat('opine synthesis', 'bad'));
+    } else {
+      td.append(feat('— emptied —', 'empty'));
+    }
+    td.append(el('span', 'se-border', 'border▕'));
+    ti.row.append(td);
+    ti.row.append(feat('vir machine', 'machine'));
+    wrap.append(ti.box);
+
+    // --- binary vector, appears once disarmed
+    const bv = replicon('Binary vector', 'your cargo, supplied separately');
+    bv.box.dataset.dim = s >= 1 ? 'false' : 'true';
+    const bt = el('div', 'se-tdna');
+    bt.append(el('span', 'se-border', '▏border'));
+    bt.append(feat(s >= 1 ? 'your gene of interest' : 'not present yet', s >= 1 ? (s === 1 ? 'new' : null) : 'empty'));
+    bt.append(el('span', 'se-border', 'border▕'));
+    bv.row.append(bt);
+    wrap.append(bv.box);
+
+    // --- status chips
+    const chips = el('div', 'se-chip-row');
+    const add = (t, st) => { const c = el('span', 'se-chip', t); if (st) c.dataset.s = st; chips.append(c); };
+    add(s >= 1 ? 'Causes no disease' : 'Causes crown gall', s >= 1 ? 'on' : 'warn');
+    add(s >= 2 ? 'Accepts parts at a known address' : 'No defined insertion site', s >= 2 ? 'on' : null);
+    add(s >= 3 ? 'Cannot grow without thymidine' : 'Grows anywhere', s >= 3 ? 'on' : null);
+    add(s >= 4 ? '5 modules installed' : 'No enhancing modules', s >= 4 ? 'on' : null);
+    add(s >= 5 ? 'Repeats locked, build stable' : 'Repeats can recombine out', s >= 5 ? 'on' : null);
+    wrap.append(chips);
+
+    // --- outcome in the plant
+    const out = el('div', 'se-outcome');
+    const head = el('p', 'se-oc-head');
+    const body = el('p');
+    if (s === 0) {
+      out.dataset.s = 'bad';
+      head.textContent = 'In the plant: a tumour';
+      body.textContent = 'The injected genes make the plant build a gall and feed the bacterium. Useful to the bacterium, useless to us.';
+    } else if (s < 5) {
+      out.dataset.s = 'good';
+      head.textContent = 'In the plant: a transgenic cell, no disease';
+      body.textContent = 'The vir machine reads only the borders, so it now delivers your gene instead of the tumour genes. Everything after this rung makes delivery better, not merely harmless.';
+    } else {
+      out.dataset.s = 'good';
+      head.textContent = 'Finished chassis — ready for Stage E';
+      body.textContent = 'Delivers DNA without disease, takes new parts at a known address, cannot survive without us, carries five modules, and holds them stably.';
+    }
+    out.append(head, body);
+    wrap.append(out);
+    host.append(wrap);
+  });
+
+  dash.draw('builder_pos', (n) => {
+    const s = window.seBuild.step;
+    n.textContent = s === 0 ? 'Starting point' : `Rung ${s} of 5`;
+  });
+  dash.draw('rung_tag', (n) => {
+    const s = window.seBuild.step;
+    n.textContent = s === 0 ? 'Step 0 · before any edit' : `Step ${s} of 5`;
+  });
+
+  (function builder() {
+    const box = document.getElementById('builder-steps');
+    const prev = document.getElementById('builder-prev');
+    const next = document.getElementById('builder-next');
+    if (!box) return;
+    const btns = Array.from(box.querySelectorAll('button[data-step]'));
+    const panels = Array.from(document.querySelectorAll('[data-step-panel]'));
+    const MAX = 5;
+    function render() {
+      const s = window.seBuild.step;
+      btns.forEach((b) => {
+        const i = +b.dataset.step;
+        b.setAttribute('aria-pressed', String(i === s));
+        b.classList.toggle('se-done', i > 0 && i < s);
+      });
+      panels.forEach((p) => { p.hidden = +p.dataset.stepPanel !== s; });
+      if (prev) prev.disabled = s <= 0;
+      if (next) next.disabled = s >= MAX;
+      dash.draw('cell');
+      dash.draw('genome');
+      dash.draw('builder_pos');
+      dash.draw('rung_tag');
+    }
+    function go(s) {
+      window.seBuild.step = Math.max(0, Math.min(MAX, s));
+      render();
+    }
+    btns.forEach((b) => b.addEventListener('click', () => go(+b.dataset.step)));
+    if (prev) prev.addEventListener('click', () => go(window.seBuild.step - 1));
+    if (next) next.addEventListener('click', () => go(window.seBuild.step + 1));
+    render();
+  })();
+
+  // ---- cut vs base edit ---------------------------------------------------
+  window.seEdit = { applied: false };
+
+  dash.draw('editcompare', (host) => {
+    host.classList.remove('dash-skeleton');
+    host.replaceChildren();
+    const applied = window.seEdit.applied;
+    const W = Math.max(250, host.clientWidth || 320);
+    const side = W >= 620;
+    const pw = side ? (W - 16) / 2 : W;
+    const ph = 215;
+    const H = side ? ph : ph * 2 + 14;
+
+    const svg = d3.select(host).append('svg')
+      .attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img')
+      .attr('aria-label', 'Comparison: CRISPR cutting severs both DNA strands and is often lethal in Agrobacterium, while a base editor converts one C to a T to write a stop codon without cutting');
+
+    const MUT = 'var(--cds-chart-muted)', BAD = 'var(--color-bad)', OK = 'var(--color-ok)';
+    const top = ['G', 'A', 'A', 'C', 'A', 'A', 'G', 'C', 'T'];
+    const bot = ['C', 'T', 'T', 'G', 'T', 'T', 'C', 'G', 'A'];
+    const CODON = [3, 4, 5]; // the CAA we target
+
+    function panel(ox, oy, w, mode) {
+      const g = svg.append('g').attr('transform', `translate(${ox},${oy})`);
+      const title = mode === 'cut' ? 'Cut and repair — standard CRISPR' : 'Chemical letter swap — base editor';
+      g.append('text').attr('x', 0).attr('y', 12)
+        .style('font-size', '11px').style('letter-spacing', '.05em').style('text-transform', 'uppercase')
+        .style('fill', mode === 'cut' ? BAD : OK).text(title);
+
+      const n = top.length;
+      const pad = 14;
+      const bw = Math.min(26, (w - pad * 2) / n);
+      const x0 = pad + ((w - pad * 2) - bw * n) / 2;
+      const yT = 62, yB = 96;
+      const cut = mode === 'cut';
+      const brk = cut ? 4.5 : -1; // break between index 4 and 5
+
+      // backbones
+      [[yT, 'top'], [yB, 'bottom']].forEach(([y]) => {
+        if (cut) {
+          g.append('line').attr('x1', x0).attr('x2', x0 + bw * 5 - 3).attr('y1', y).attr('y2', y)
+            .style('stroke', MUT).attr('stroke-width', 2.5);
+          g.append('line').attr('x1', x0 + bw * 5 + 3).attr('x2', x0 + bw * n).attr('y1', y).attr('y2', y)
+            .style('stroke', MUT).attr('stroke-width', 2.5);
+        } else {
+          g.append('line').attr('x1', x0).attr('x2', x0 + bw * n).attr('y1', y).attr('y2', y)
+            .style('stroke', MUT).attr('stroke-width', 2.5);
+        }
+      });
+
+      for (let i = 0; i < n; i++) {
+        const cx = x0 + bw * i + bw / 2;
+        const inCodon = CODON.includes(i);
+        const isTarget = i === 3;
+        let tl = top[i], bl = bot[i];
+        let colT = inCodon ? 'var(--color-fg)' : 'var(--color-fg-muted)';
+        let colB = colT;
+        if (!cut && applied && isTarget) { tl = 'T'; bl = 'A'; colT = OK; colB = OK; }
+        else if (!cut && !applied && isTarget) { colT = BAD; colB = BAD; }
+
+        // base-pair rung
+        if (!(cut && (i === 4 || i === 5))) {
+          g.append('line').attr('x1', cx).attr('x2', cx).attr('y1', yT + 5).attr('y2', yB - 5)
+            .style('stroke', MUT).attr('stroke-width', 1).style('opacity', .6);
+        }
+        if (inCodon) {
+          g.append('rect').attr('x', x0 + bw * i).attr('y', yT - 13).attr('width', bw).attr('height', (yB + 13) - (yT - 13))
+            .attr('rx', 3).style('fill', 'var(--color-panel)').style('opacity', .7);
+        }
+        g.append('text').attr('x', cx).attr('y', yT - 2).attr('text-anchor', 'middle')
+          .attr('class', 'se-base').style('font-size', '13px').style('fill', colT).text(tl);
+        g.append('text').attr('x', cx).attr('y', yB + 13).attr('text-anchor', 'middle')
+          .attr('class', 'se-base').style('font-size', '13px').style('fill', colB).text(bl);
+      }
+
+      // codon bracket + protein consequence
+      const cL = x0 + bw * CODON[0], cR = x0 + bw * (CODON[2] + 1);
+      g.append('text').attr('x', (cL + cR) / 2).attr('y', yB + 32).attr('text-anchor', 'middle')
+        .style('font-size', '10px').style('fill', 'var(--color-fg-muted)').text('one codon');
+
+      if (cut) {
+        // scissors / break marker
+        g.append('line').attr('x1', x0 + bw * 5).attr('x2', x0 + bw * 5).attr('y1', yT - 22).attr('y2', yB + 22)
+          .style('stroke', BAD).attr('stroke-width', 1.5).attr('stroke-dasharray', '3 3');
+        g.append('text').attr('x', x0 + bw * 5).attr('y', yT - 27).attr('text-anchor', 'middle')
+          .style('font-size', '10px').style('fill', BAD).text('both strands severed');
+        g.append('text').attr('x', pad).attr('y', yB + 58)
+          .style('font-size', '11px').style('fill', 'var(--color-fg)').text('The cell must now repair the break.');
+        g.append('text').attr('x', pad).attr('y', yB + 76)
+          .style('font-size', '11px').style('fill', BAD).text('In Agrobacterium this destabilises the');
+        g.append('text').attr('x', pad).attr('y', yB + 92)
+          .style('font-size', '11px').style('fill', BAD).text('genome and is frequently lethal.');
+      } else {
+        const cx = x0 + bw * 3 + bw / 2;
+        g.append('text').attr('x', cx).attr('y', yT - 27).attr('text-anchor', 'middle')
+          .style('font-size', '10px').style('fill', applied ? OK : BAD)
+          .text(applied ? 'C changed to T' : 'target C');
+        g.append('text').attr('x', pad).attr('y', yB + 58)
+          .style('font-size', '11px').style('fill', 'var(--color-fg)')
+          .text(applied ? 'Codon CAA is now TAA — a stop signal.' : 'A deaminase will convert this single C.');
+        g.append('text').attr('x', pad).attr('y', yB + 76)
+          .style('font-size', '11px').style('fill', applied ? OK : 'var(--color-fg-muted)')
+          .text(applied ? 'The protein ends early; the gene is dead.' : 'No nuclease, no break, no repair needed.');
+        g.append('text').attr('x', pad).attr('y', yB + 92)
+          .style('font-size', '11px').style('fill', OK)
+          .text(applied ? 'Both strands intact throughout.' : 'Press the button below to apply it.');
+      }
+      g.append('rect').attr('x', 0).attr('y', 0).attr('width', w).attr('height', ph)
+        .attr('rx', 8).style('fill', 'none')
+        .style('stroke', cut ? BAD : OK).style('opacity', .35).attr('stroke-width', 1);
+    }
+
+    panel(0, 0, pw, 'cut');
+    panel(side ? pw + 16 : 0, side ? 0 : ph + 14, pw, 'edit');
+  });
+
+  (function editToggle() {
+    const b = document.getElementById('edit-toggle');
+    if (!b) return;
+    b.addEventListener('click', () => {
+      window.seEdit.applied = !window.seEdit.applied;
+      b.setAttribute('aria-pressed', String(window.seEdit.applied));
+      const on = b.querySelector('[data-lbl="on"]');
+      const off = b.querySelector('[data-lbl="off"]');
+      if (on && off) { on.hidden = !window.seEdit.applied; off.hidden = window.seEdit.applied; }
+      dash.draw('editcompare');
+    });
+  })();
+
+  // ---- off-target accumulation across five campaigns ---------------------
+  dash.draw('offtarget', (host) => {
+    host.classList.remove('dash-skeleton');
+    host.replaceChildren();
+    const W = Math.max(250, host.clientWidth || 320);
+    const rungs = [
+      { n: 1, label: 'Disarm' }, { n: 2, label: 'Landing pad' }, { n: 3, label: 'thyA' },
+      { n: 4, label: 'Modules' }, { n: 5, label: 'recA' },
+    ];
+    const rowH = 28;
+    const H = rungs.length * rowH + 52;
+    const svg = d3.select(host).append('svg')
+      .attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img')
+      .attr('aria-label', 'Off-target edits accumulating across five base-editing campaigns, from 85 to 300 in total if each behaves like the published range');
+
+    const tmp = svg.append('g');
+    let lw = 0;
+    rungs.forEach((r) => { lw = Math.max(lw, tmp.append('text').style('font-size', '11px').text(r.label).node().getComputedTextLength()); });
+    tmp.remove();
+    const mL = Math.min(lw + 34, W * 0.42), mR = 10;
+    const x = d3.scaleLinear().domain([0, 300]).range([mL, W - mR]);
+
+    svg.append('g').attr('class', 'se-grid').attr('transform', `translate(0,${H - 34})`)
+      .call(d3.axisBottom(x).ticks(4).tickSize(-(H - 44)).tickFormat(''));
+    svg.append('g').attr('transform', `translate(0,${H - 34})`)
+      .call(d3.axisBottom(x).ticks(4).tickSizeOuter(0));
+    svg.append('text').attr('x', (mL + W - mR) / 2).attr('y', H - 4).attr('text-anchor', 'middle')
+      .style('font-size', '10px').style('fill', 'var(--cds-text-secondary)')
+      .text('cumulative off-target edits carried by the lineage');
+
+    rungs.forEach((r, i) => {
+      const y = 8 + i * rowH;
+      svg.append('text').attr('x', 2).attr('y', y + rowH / 2).attr('dy', '0.35em')
+        .style('font-size', '11px').style('fill', 'var(--cds-text-secondary)')
+        .text(r.n + '. ' + r.label);
+      const lo = 17 * r.n, hi = 60 * r.n;
+      svg.append('line')
+        .attr('x1', x(lo)).attr('x2', x(hi)).attr('y1', y + rowH / 2).attr('y2', y + rowH / 2)
+        .style('stroke', 'var(--color-bad)').attr('stroke-width', 7).attr('stroke-linecap', 'round')
+        .style('opacity', .25 + i * 0.14);
+      svg.append('text').attr('x', x(hi) + 6).attr('y', y + rowH / 2).attr('dy', '0.35em')
+        .style('font-size', '10px').style('fill', 'var(--cds-text-secondary)')
+        .style('text-anchor', x(hi) + 46 > W - mR ? 'end' : 'start')
+        .attr('x', x(hi) + 46 > W - mR ? x(hi) - 6 : x(hi) + 6)
+        .text(lo + '–' + hi);
+    });
+    svg.append('text').attr('x', mL).attr('y', H - 44)
+      .style('font-size', '10px').style('fill', 'var(--color-fg-muted)')
+      .text('range per campaign × number of campaigns so far');
+  });
+
+  // ---- what breaks if recA goes first ------------------------------------
+  dash.draw('wrongorder', (host) => {
+    host.classList.remove('dash-skeleton');
+    const bad = window.seBuild.wrong;
+    host.replaceChildren();
+    const wrap = el('div', 'se-genome');
+    const order = bad
+      ? [['recA out', 'off'], ['Disarm', 'blocked'], ['Landing pad', 'blocked'], ['thyA out', 'blocked'], ['Modules in', 'blocked']]
+      : [['Disarm', null], ['Landing pad', null], ['thyA out', null], ['Modules in', null], ['recA out', 'off']];
+    const row = el('div', 'se-feats');
+    order.forEach(([label, st], i) => {
+      if (i) row.append(el('span', 'se-border', '→'));
+      row.append(feat((i + 1) + '. ' + label, st));
+    });
+    wrap.append(row);
+    const out = el('div', 'se-outcome');
+    const head = el('p', 'se-oc-head');
+    const body = el('p');
+    if (bad) {
+      out.dataset.s = 'blocked';
+      head.textContent = 'Build stalls at rung 2';
+      body.textContent = 'With recA already gone, the strain can no longer perform homologous recombination — and that is the mechanism the remaining four rungs are built with. A recA knockout has been shown to suppress targeted thyA deletion by exactly this route. The four blocked rungs are not slower; they are unavailable.';
+    } else {
+      out.dataset.s = 'good';
+      head.textContent = 'Correct order — recA last';
+      body.textContent = 'Homologous recombination stays available for every rung that needs it, and is only switched off once there is nothing left to build. The five stacked cassettes are then locked in place.';
+    }
+    out.append(head, body);
+    wrap.append(out);
+    host.append(wrap);
+  });
+
+  (function wrongOrder() {
+    const t = document.getElementById('wrong-toggle');
+    if (!t) return;
+    t.addEventListener('click', () => {
+      window.seBuild.wrong = !window.seBuild.wrong;
+      t.setAttribute('aria-pressed', String(window.seBuild.wrong));
+      dash.draw('wrongorder');
+    });
+    dash.draw('wrongorder');
+  })();
+
+  // ---- chapter navigation -------------------------------------------------
+  const rail = document.getElementById('rail');
+  const btns = rail ? Array.from(rail.querySelectorAll('button[data-go]')) : [];
+  const ids = btns.map((b) => b.dataset.go);
+  function show(id, setLink) {
+    if (!ids.includes(id)) id = ids[0];
+    ids.forEach((cid) => {
+      const sec = document.getElementById(cid);
+      if (sec) sec.hidden = cid !== id;
+    });
+    btns.forEach((b) => b.setAttribute('aria-current', String(b.dataset.go === id)));
+    if (setLink && dash.setLink) dash.setLink(id);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  btns.forEach((b) => b.addEventListener('click', () => show(b.dataset.go, true)));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const tag = (ev.target && ev.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const cur = ids.findIndex((cid) => { const s = document.getElementById(cid); return s && !s.hidden; });
+    if (ev.key === 'ArrowRight' && cur < ids.length - 1) { show(ids[cur + 1], true); ev.preventDefault(); }
+    if (ev.key === 'ArrowLeft' && cur > 0) { show(ids[cur - 1], true); ev.preventDefault(); }
+  });
+  const fromHash = (location.hash || '').replace(/^#/, '');
+  show(ids.includes(fromHash) ? fromHash : ids[0], false);
+  window.addEventListener('hashchange', () => {
+    const h = (location.hash || '').replace(/^#/, '');
+    if (ids.includes(h)) show(h, false);
+  });
+
+  // ---- stage picker -------------------------------------------------------
+  const stageBox = document.getElementById('stages');
+  if (stageBox) {
+    const sbtns = Array.from(stageBox.querySelectorAll('button[data-stage]'));
+    const panels = Array.from(document.querySelectorAll('[data-stage-panel]'));
+    function pickStage(key) {
+      panels.forEach((p) => { p.hidden = p.dataset.stagePanel !== key; });
+      sbtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.stage === key)));
+    }
+    sbtns.forEach((b) => b.addEventListener('click', () => pickStage(b.dataset.stage)));
+    if (sbtns.length) pickStage(sbtns[0].dataset.stage);
+  }
+
+  // Print: show every chapter and stage panel, restore afterwards.
+  let printed = null;
+  window.addEventListener('beforeprint', () => {
+    printed = ids.find((cid) => { const s = document.getElementById(cid); return s && !s.hidden; });
+    ids.forEach((cid) => { const s = document.getElementById(cid); if (s) s.hidden = false; });
+    document.querySelectorAll('[data-stage-panel]').forEach((p) => { p.hidden = false; });
+    document.querySelectorAll('details').forEach((d) => { d.open = true; });
+    if (dash.draw) ['orig', 'binds', 'floor', 'runs', 'cv', 'paired', 'host', 'glmm', 'timeline', 'cell', 'genome', 'wrongorder', 'editcompare', 'offtarget'].forEach((n) => dash.draw(n));
+  });
+  window.addEventListener('afterprint', () => { if (printed) show(printed, false); });
+})();
+
+</script>
+</body>
+</html>
