@@ -1,0 +1,149 @@
+/* Standalone replacement for the Artifact dashboard runtime's design tokens.
+   The page was authored against these names; nothing else about it changes. */
+:root {
+  --color-bg: #faf9f7;
+  --color-panel: #ffffff;
+  --color-fg: #1b1b19;
+  --color-fg-muted: #6c6b65;
+  --color-border-line: #e4e2dd;
+  --color-ok: #1a7f5a;
+  --color-warn: #a9700e;
+  --color-bad: #b23a2e;
+
+  --cds-text-secondary: #6c6b65;
+  --cds-border: #e4e2dd;
+  --cds-surface-popover: #ffffff;
+  --cds-shadow-popover: 0 6px 24px rgba(27, 27, 25, .14), 0 1px 3px rgba(27, 27, 25, .08);
+
+  --cds-chart-axis: #b8b5ae;
+  --cds-chart-grid: #ebe9e4;
+  --cds-chart-muted: #c9c6bf;
+  --cds-chart-reference: #8f8c85;
+
+  --cds-font-size-caption: .8125rem;
+  --cds-font-size-body: .9375rem;
+  --cds-font-size-heading: 1.1875rem;
+  --cds-font-size-title: 1.5rem;
+  --cds-font-weight-medium: 550;
+
+  --cds-gap-xs: 4px;
+  --cds-gap-sm: 8px;
+  --cds-gap-md: 14px;
+  --cds-gap-lg: 22px;
+  --cds-pad-xs: 6px;
+  --cds-pad-md: 14px;
+  --cds-pad-lg: 20px;
+  --cds-radius: 8px;
+
+  --cds-dur-slow: 320ms;
+  --cds-ease-out: cubic-bezier(.22, .61, .36, 1);
+
+  --font-anthropic-sans: ui-sans-serif, -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  --font-anthropic-serif: ui-serif, Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #1a1a18;
+    --color-panel: #242320;
+    --color-fg: #f3f1ed;
+    --color-fg-muted: #a5a29a;
+    --color-border-line: #36352f;
+    --color-ok: #52c294;
+    --color-warn: #e0a449;
+    --color-bad: #ea6f61;
+
+    --cds-text-secondary: #a5a29a;
+    --cds-border: #36352f;
+    --cds-surface-popover: #2b2a26;
+    --cds-shadow-popover: 0 6px 24px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
+
+    --cds-chart-axis: #55534c;
+    --cds-chart-grid: #2e2d29;
+    --cds-chart-muted: #4a4842;
+    --cds-chart-reference: #7d7a73;
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #1a1a18;
+  --color-panel: #242320;
+  --color-fg: #f3f1ed;
+  --color-fg-muted: #a5a29a;
+  --color-border-line: #36352f;
+  --color-ok: #52c294;
+  --color-warn: #e0a449;
+  --color-bad: #ea6f61;
+  --cds-text-secondary: #a5a29a;
+  --cds-border: #36352f;
+  --cds-surface-popover: #2b2a26;
+  --cds-shadow-popover: 0 6px 24px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
+  --cds-chart-axis: #55534c;
+  --cds-chart-grid: #2e2d29;
+  --cds-chart-muted: #4a4842;
+  --cds-chart-reference: #7d7a73;
+}
+
+* { box-sizing: border-box; }
+
+/* The hidden attribute must win over author display rules.
+ *
+ * The browser's own [hidden] { display: none } is a user-agent rule, so any
+ * author rule that sets display beats it — and this page sets
+ * `.se-chapter { display: flex }`. Without this normalisation every chapter
+ * renders at once and the page looks duplicated end to end. The artifact host
+ * supplied an equivalent rule; a standalone page has to bring its own.
+ *
+ * The print block below deliberately overrides this with a more specific
+ * selector, so printing still expands every chapter. */
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-anthropic-sans);
+  font-size: var(--cds-font-size-body);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+code, pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .9em;
+}
+
+/* The runtime's loading placeholder. Drawings remove this class when they
+   render, so it only shows if a drawing never ran. */
+.dash-skeleton {
+  border-radius: var(--cds-radius);
+  background: linear-gradient(90deg, var(--color-panel) 25%, var(--color-border-line) 37%, var(--color-panel) 63%);
+  background-size: 400% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dash-skeleton { animation: dash-shimmer 1.4s ease-in-out infinite; }
+  @keyframes dash-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+}
+
+/* d3 axes: the generated elements use currentColor, so give SVGs a sane
+   inherited colour and tick typography. */
+svg { color: var(--cds-chart-axis); }
+svg text { font-family: var(--font-anthropic-sans); }
+.tick text { fill: var(--cds-text-secondary); font-size: 10px; }
+.tick line { stroke: var(--cds-chart-axis); }
+.domain { stroke: var(--cds-chart-axis); }
+
+/* Page shell: the artifact host centred and padded the content. The page's own
+   stylesheet sets .se-wrap's max-width and gap; these add only what was missing. */
+.se-wrap {
+  margin: 0 auto;
+  padding: 22px 16px 72px;
+}
+
+@media print {
+  .se-rail, .se-nav, .se-stepper { display: none !important; }
+  .se-chapter[hidden] { display: block !important; }
+  body { background: #fff; }
+}
