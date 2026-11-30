@@ -417,6 +417,69 @@ svg text { font-family: var(--font-anthropic-sans); }
     .se-chapter:first-of-type { break-before: auto; }
   }
 
+  /* Chapter openings ------------------------------------------------------
+     Each chapter opens in a different shape so that moving between tabs
+     feels like arriving somewhere new instead of re-reading one template.
+     They share the token set and type scale, so they remain one family. */
+  .se-eyebrow { font-size: var(--cds-font-size-caption); letter-spacing: .08em; text-transform: uppercase; color: var(--color-fg-muted); margin: 0; }
+  .se-open-claim { font-family: var(--font-anthropic-serif); font-weight: 400; margin: 0; text-wrap: balance; }
+
+  /* 01 — a statistic you read as a sentence */
+  .se-open-stat { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cds-gap-md) var(--cds-gap-lg); padding-bottom: var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); }
+  .se-os-fig { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(2.6rem, 9vw, 4.2rem); line-height: .9; margin: 0; color: var(--color-bad); }
+  .se-os-body { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .se-os-claim { font-size: clamp(1.1rem, 2.8vw, 1.45rem); line-height: 1.25; }
+
+  /* 02 — a proposition entered into evidence */
+  .se-open-thesis { border-left: 3px solid var(--color-fg); padding: 2px 0 2px var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .se-thesis-claim { font-size: clamp(1.35rem, 3.6vw, 1.95rem); line-height: 1.2; }
+  .se-mechs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  .se-mechs span { font-size: var(--cds-font-size-caption); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 3px 11px; color: var(--color-fg-muted); }
+
+  /* 03 — title and orientation side by side */
+  .se-open-split { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md) var(--cds-gap-lg); align-items: flex-start; padding-bottom: var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); }
+  .se-split-head { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-xs); }
+  .se-split-claim { font-size: clamp(1.3rem, 3.4vw, 1.8rem); line-height: 1.2; }
+  .se-split-note { flex: 1 1 320px; min-width: 0; margin: 0; color: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); line-height: 1.6; }
+
+  /* 04 — the feature chapter gets the most editorial opening */
+  .se-open-feature { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .se-feature-claim { font-size: clamp(1.6rem, 4.4vw, 2.4rem); line-height: 1.12; max-width: 34ch; }
+  .se-feature-note { margin: 0; color: var(--cds-text-secondary); max-width: 72ch; line-height: 1.6; }
+
+  /* 05 — a test result */
+  .se-open-verdict { border: 1px solid var(--color-bad); border-left-width: 3px; border-radius: var(--cds-radius); padding: var(--cds-pad-md) var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .se-verdict-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cds-gap-md); }
+  .se-verdict-num { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(2.1rem, 7vw, 3.2rem); line-height: 1; margin: 0; color: var(--color-bad); }
+  .se-verdict-vs { margin: 0; font-size: var(--cds-font-size-caption); color: var(--cds-text-secondary); line-height: 1.5; }
+  .se-verdict-vs b { color: var(--color-fg); }
+  .se-verdict-claim { font-size: clamp(1.2rem, 3vw, 1.6rem); line-height: 1.2; }
+
+  /* 06 — before and after */
+  .se-open-delta { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .se-delta-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-md) var(--cds-gap-lg); }
+  .se-delta-cell { display: flex; flex-direction: column; gap: 2px; }
+  .se-delta-cell b { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(1.9rem, 6vw, 2.8rem); line-height: 1; }
+  .se-delta-cell small { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .se-delta-cell[data-s="bad"] b { color: var(--color-bad); }
+  .se-delta-cell[data-s="good"] b { color: var(--color-ok); }
+  .se-delta-arrow { font-size: 1.4rem; color: var(--color-fg-muted); }
+  .se-delta-claim { font-size: clamp(1.2rem, 3vw, 1.6rem); line-height: 1.2; }
+
+  /* 07 — an itemised ask */
+  .se-open-ask { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .se-ask-claim { font-size: clamp(1.25rem, 3.2vw, 1.7rem); line-height: 1.2; }
+  .se-asklist { display: flex; flex-direction: column; border-top: 1px solid var(--color-border-line); }
+  .se-asklist div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--cds-gap-sm) var(--cds-gap-md); padding: 9px 0; border-bottom: 1px solid var(--color-border-line); font-size: var(--cds-font-size-caption); }
+  .se-asklist span:last-child { color: var(--color-fg-muted); white-space: nowrap; }
+  .se-asklist div[data-s="cost"] span:last-child { color: var(--color-warn); }
+  .se-asklist div[data-s="free"] span:last-child { color: var(--color-ok); }
+
+  /* 08 — deliberately quiet */
+  .se-open-quiet { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--cds-gap-sm) var(--cds-gap-md); padding-bottom: var(--cds-pad-xs); border-bottom: 2px solid var(--color-fg); }
+  .se-quiet-claim { font-size: clamp(1.2rem, 3vw, 1.6rem); line-height: 1.2; }
+  .se-quiet-note { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+
 </style>
 </head>
 <body>
@@ -440,16 +503,15 @@ svg text { font-family: var(--font-anthropic-sans); }
 
   <!-- 01 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-problem">
-    <div class="se-claim">
-      <p class="se-step">Chapter 01 · the bottleneck</p>
-      <h2 class="se-h2">Transformation is the rate-limiting step in plant biology</h2>
-      <p class="se-lede">Agrobacterium is still the best route into a plant. The strains doing that work have barely changed since the 1990s.</p>
-    </div>
-    <div class="se-grid3">
-      <div class="se-card">
-        <p class="se-num se-bad">&lt;&thinsp;0.1%</p>
-        <p class="se-card-sub">of the world's 370,000+ higher plant species can be genetically modified today.</p>
+    <div class="se-open-stat">
+      <p class="se-os-fig">&lt;&thinsp;0.1%</p>
+      <div class="se-os-body">
+        <p class="se-eyebrow">01 · the bottleneck</p>
+        <h2 class="se-open-claim se-os-claim">of the world's 370,000+ higher plant species can be genetically modified today</h2>
+        <p class="se-p">Transformation — not sequencing, not design — is the rate-limiting step in plant biology. <em>Agrobacterium</em> is still the best route into a plant, and the strains doing that work have barely changed since the 1990s.</p>
       </div>
+    </div>
+    <div class="se-grid2">
       <div class="se-card">
         <p class="se-num">1990s</p>
         <p class="se-card-sub">vintage of the disarmed strains and protocols still in routine use.</p>
@@ -492,11 +554,11 @@ svg text { font-family: var(--font-anthropic-sans); }
 
   <!-- 02 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-hypothesis" hidden>
-    <div class="se-claim">
-      <p class="se-step">Chapter 02 · the hypothesis</p>
-      <h2 class="se-h2">H1 — one chassis, many hosts</h2>
-      <p class="se-lede">The enhancing modules work through host-general mechanisms, so their effects should be largely additive. One maximally stacked strain will match or beat the best species-specific strain in most species.</p>
-      <p class="se-p">Host-general mechanisms: vir regulon output · defense-hormone catabolism · PAMP evasion · effector-mediated immune suppression · T-DNA dosage</p>
+    <div class="se-open-thesis">
+      <p class="se-eyebrow">02 · the hypothesis &middot; H1</p>
+      <h2 class="se-open-claim se-thesis-claim">One maximally stacked strain will match or beat the best species-specific strain in most species.</h2>
+      <p class="se-p">Because the enhancing modules work through mechanisms that are general to hosts, not tuned to one, their effects should be largely additive. Everything after this chapter exists to test that sentence.</p>
+      <p class="se-mechs"><span>vir regulon output</span><span>defense-hormone catabolism</span><span>PAMP evasion</span><span>effector-mediated immune suppression</span><span>T-DNA dosage</span></p>
     </div>
     <div class="se-grid2">
       <div class="se-card">
@@ -594,10 +656,12 @@ svg text { font-family: var(--font-anthropic-sans); }
 
   <!-- 03 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-pipeline" hidden>
-    <div class="se-claim">
-      <p class="se-step">Chapter 03 · the plan</p>
-      <h2 class="se-h2">A gated pipeline, six stages, four years</h2>
-      <p class="se-lede">Every gate can stop the project cheaply. Stage B is the expensive one, so Stage A exists to avoid domesticating a strain that was never going to win. Each stage below carries its own methods, measures and gate.</p>
+    <div class="se-open-split">
+      <div class="se-split-head">
+        <p class="se-eyebrow">03 · the plan</p>
+        <h2 class="se-open-claim se-split-claim">A gated pipeline, six stages, four years</h2>
+      </div>
+      <p class="se-split-note">Every gate can stop the project cheaply. <b>Stage B is the expensive one</b>, so Stage A exists to avoid domesticating a strain that was never going to win. Pick any stage below for its methods, measures and gate.</p>
     </div>
     <div class="se-card" id="card-funnel">
       <p class="se-card-title">What each gate narrows</p>
@@ -875,10 +939,10 @@ svg text { font-family: var(--font-anthropic-sans); }
 
   <!-- 04 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-chassis" hidden>
-    <div class="se-claim">
-      <p class="se-step">Chapter 04 · building the chassis · Stage B, months 10–30</p>
-      <h2 class="se-h2">Turning a plant pathogen into a delivery vehicle</h2>
-      <p class="se-lede">A wild Agrobacterium is already a genetic engineer. It injects a piece of its own DNA into a plant cell, and that DNA instructs the plant to grow a tumour that feeds the bacterium. Stage B keeps the injection system and throws away the disease.</p>
+    <div class="se-open-feature">
+      <p class="se-eyebrow">04 · building the chassis &middot; Stage B, months 10&ndash;30</p>
+      <h2 class="se-open-claim se-feature-claim">Stage B keeps the injection system and throws away the disease.</h2>
+      <p class="se-feature-note">A wild <em>Agrobacterium</em> is already a genetic engineer: it injects a piece of its own DNA into a plant cell, and that DNA instructs the plant to grow a tumour that feeds the bacterium. Five rungs turn that pathogen into a delivery vehicle &mdash; and the order they are done in is load-bearing.</p>
     </div>
 
     <div class="se-card" id="card-disarm">
@@ -1059,10 +1123,14 @@ svg text { font-family: var(--font-anthropic-sans); }
 
   <!-- 05 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-power" hidden>
-    <div class="se-claim">
-      <p class="se-step">Chapter 05 · the power problem</p>
-      <h2 class="se-h2">Stage E as written could not have detected a 2× improvement</h2>
-      <p class="se-lede">Simulating the whole study — 20,000 virtual repeats per cell — the pre-specified success rule is met in <b class="dash-skeleton" data-draw="lede_orig" data-source="original_design" data-field="power" data-where="baseline=1%25&amp;effect=2x&amp;explants=800">—</b> of studies at a typical 1% baseline, even with 800 explants per arm. The target is 80%.</p>
+    <div class="se-open-verdict">
+      <p class="se-eyebrow">05 · the power problem</p>
+      <div class="se-verdict-row">
+        <p class="se-verdict-num dash-skeleton" data-draw="lede_orig" data-source="original_design" data-field="power" data-where="baseline=1%25&amp;effect=2x&amp;explants=800">&mdash;</p>
+        <p class="se-verdict-vs">of simulated studies meet the pre-specified success rule.<br><b>The target is 80%.</b></p>
+      </div>
+      <h2 class="se-open-claim se-verdict-claim">Stage E as written could not have detected a 2&times; improvement</h2>
+      <p class="se-p">That figure comes from simulating the entire study, 20,000 virtual repeats per cell, at a typical 1% baseline &mdash; and it does not improve with 800 explants per arm.</p>
     </div>
     <div class="se-grid3">
       <div class="se-card" id="kpi-orig">
@@ -1124,10 +1192,21 @@ svg text { font-family: var(--font-anthropic-sans); }
 
   <!-- 05 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-fix" hidden>
-    <div class="se-claim">
-      <p class="se-step">Chapter 06 · the corrected design</p>
-      <h2 class="se-h2">Five changes, four of them cheap</h2>
-      <p class="se-lede">Pairing the strains within every run is free and cuts the standard error by about 20%. Twelve runs per arm instead of six is the one real cost. Together they take the same 2× effect from <b class="dash-skeleton" data-draw="fix_before" data-source="paired_vs_unpaired" data-field="strict_rule" data-where="runs=6&amp;design=unpaired">—</b> power to <b class="dash-skeleton" data-draw="fix_after" data-source="recommended_design" data-field="power" data-where="design=1%25 baseline, 2.0x effect">—</b>.</p>
+    <div class="se-open-delta">
+      <p class="se-eyebrow">06 · the corrected design</p>
+      <div class="se-delta-row">
+        <span class="se-delta-cell" data-s="bad">
+          <b class="dash-skeleton" data-draw="fix_before" data-source="paired_vs_unpaired" data-field="strict_rule" data-where="runs=6&amp;design=unpaired">&mdash;</b>
+          <small>as written &middot; 6 unpaired runs</small>
+        </span>
+        <span class="se-delta-arrow" aria-hidden="true">&rarr;</span>
+        <span class="se-delta-cell" data-s="good">
+          <b class="dash-skeleton" data-draw="fix_after" data-source="recommended_design" data-field="power" data-where="design=1%25 baseline, 2.0x effect">&mdash;</b>
+          <small>corrected &middot; paired, 12 runs per arm</small>
+        </span>
+        <h2 class="se-open-claim se-delta-claim">Five changes, four of them cheap</h2>
+      </div>
+      <p class="se-p">Same 2&times; effect, same biology. Pairing the strains within every run is free and cuts the standard error by about 20%. Twelve runs per arm instead of six is the one real cost.</p>
     </div>
     <div class="se-grid3">
       <div class="se-card">
@@ -1235,10 +1314,18 @@ svg text { font-family: var(--font-anthropic-sans); }
 
   <!-- 06 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-ask" hidden>
-    <div class="se-claim">
-      <p class="se-step">Chapter 07 · resources and the ask</p>
-      <h2 class="se-h2">Four years, with two publishable milestones before the end</h2>
-      <p class="se-lede">The ask: twelve runs per arm and a second site. A backup chassis through Stage B. An imaging box and a nanopore device. A written SOP before Stage A round 2.</p>
+    <div class="se-open-ask">
+      <div>
+        <p class="se-eyebrow">07 · resources and the ask</p>
+        <h2 class="se-open-claim se-ask-claim">Four years, with two publishable milestones before the end</h2>
+      </div>
+      <div class="se-asklist">
+        <div data-s="cost"><span>Twelve runs per arm, across a second site</span><span>the one real cost</span></div>
+        <div><span>A backup chassis carried through Stage B</span><span>insurance</span></div>
+        <div><span>Cooled sCMOS camera and light-tight box</span><span>equipment</span></div>
+        <div><span>In-house nanopore device</span><span>equipment</span></div>
+        <div data-s="free"><span>A written SOP before Stage A round 2</span><span>free</span></div>
+      </div>
     </div>
     <div class="se-grid2">
       <div class="se-card">
@@ -1275,11 +1362,14 @@ svg text { font-family: var(--font-anthropic-sans); }
 
   <!-- 08 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-refs" hidden>
-    <div class="se-claim">
-      <p class="se-step">Chapter 08 · references</p>
-      <h2 class="se-h2">Sources, by the claim each one carries</h2>
-      <p class="se-lede">Grouped by the stage that depends on it. Each entry names the specific number or design decision it supports, so a question about any figure in this talk lands on one citation.</p>
+    <div class="se-open-quiet">
+      <div>
+        <p class="se-eyebrow">08 · references</p>
+        <h2 class="se-open-claim se-quiet-claim">Sources, by the claim each one carries</h2>
+      </div>
+      <p class="se-quiet-note">15 sources &middot; grouped by the stage that depends on them</p>
     </div>
+    <p class="se-p">Each entry names the specific number or design decision it supports, so a question about any figure in this talk lands on one citation.</p>
 
     <div class="se-card" id="ref-foundation">
       <p class="se-card-title">The review this project builds on</p>
