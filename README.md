@@ -79,12 +79,15 @@ No bench work has been done.**
 
 Carried on the site itself rather than quietly dropped:
 
-- **The apple *WOX5* claim.** The deck states inducible *WOX5* lifted apple
-  regeneration from about 2% to 20%. That could not be sourced. The closest
-  real figures belong to maize: Lowe 2016 reports 0–2% → 25–51% with
-  *WUS2*+*BBM*, and a separate *ZmBBM2* report gives 3–6% → 20–21%. Either
-  produce the apple source or restate the claim with the species and gene it
-  belongs to.
+- ~~**The apple *WOX5* claim.**~~ **Resolved.** The deck's "about 2% to 20%"
+  is real: Liu et al. 2024 (*Plant Biotechnology Journal* 22:2093–2103,
+  [doi:10.1111/pbi.14328](https://doi.org/10.1111/pbi.14328), PMID 38491985)
+  report that in apple and kiwifruit, *MdWOX5* raised hairy-root-to-shoot
+  regeneration from 3.3% to **20.6%** and cut the timeline from about 11
+  weeks to 9. One qualification is now stated on the site: the gain is
+  measured in hairy-root-to-shoot conversion, not leaf-disc *Agrobacterium*
+  transformation — which is why that route is one of the three Stage D
+  declares.
 - **"6 replicates" — total or per run?** 24 × 8 × 6 = 1,152 matches the
   deck's "about 1,000 data points" and implies 6 *in total*, two per run. Six
   *per run* would be 3,456. Worth settling in writing at Stage 0, since it
