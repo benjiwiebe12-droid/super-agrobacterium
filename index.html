@@ -196,6 +196,8 @@ svg text { font-family: var(--font-anthropic-sans); }
   .se-stages button:hover { color: var(--color-fg); }
   .se-stages button[aria-pressed="true"] { background: var(--color-panel); color: var(--color-fg); border-color: var(--color-fg-muted); }
   .se-stage-body { display: grid; grid-template-columns: 1fr; gap: var(--cds-gap-sm); }
+  [data-stage-panel] { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  [data-stage-panel][hidden] { display: none; }
   .se-gate { display: inline-flex; align-items: center; gap: 7px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
   .se-gate i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-ok); display: inline-block; }
 
@@ -421,8 +423,7 @@ svg text { font-family: var(--font-anthropic-sans); }
     <button type="button" data-go="ch-power"><b>05</b> Power problem</button>
     <button type="button" data-go="ch-fix"><b>06</b> Corrected design</button>
     <button type="button" data-go="ch-ask"><b>07</b> Resources &amp; ask</button>
-    <button type="button" data-go="ch-methods"><b>08</b> Methods sheet</button>
-    <button type="button" data-go="ch-refs"><b>09</b> References</button>
+    <button type="button" data-go="ch-refs"><b>08</b> References</button>
   </nav>
 
   <!-- 01 ------------------------------------------------------------------ -->
@@ -584,7 +585,7 @@ svg text { font-family: var(--font-anthropic-sans); }
     <div class="se-claim">
       <p class="se-step">Chapter 03 · the plan</p>
       <h2 class="se-h2">A gated pipeline, six stages, four years</h2>
-      <p class="se-lede">Every gate can stop the project cheaply. Stage B is the expensive one, so Stage A exists to avoid domesticating a strain that was never going to win.</p>
+      <p class="se-lede">Every gate can stop the project cheaply. Stage B is the expensive one, so Stage A exists to avoid domesticating a strain that was never going to win. Each stage below carries its own methods, measures and gate.</p>
     </div>
     <div class="se-card" id="card-funnel">
       <p class="se-card-title">What each gate narrows</p>
@@ -632,7 +633,7 @@ svg text { font-family: var(--font-anthropic-sans); }
       <p class="se-card-sub">Permits run first, because Stage A round 2 uses armed strains. Hover a bar for its months and gate.</p>
       <div class="se-chart dash-skeleton" id="chart-timeline" data-draw="timeline" data-source="timeline" style="min-height: 210px"></div>
     </div>
-    <p class="se-p">Pick a stage for what it does and what it has to clear.</p>
+    <p class="se-p">Pick a stage for what it does, how it is done, and what it has to clear. Stage B has its own chapter.</p>
     <div class="se-stages" id="stages" role="group" aria-label="Pipeline stages">
       <button type="button" data-stage="s0">Stage 0 · Scorecard</button>
       <button type="button" data-stage="sa">Stage A · Tournament</button>
@@ -642,66 +643,220 @@ svg text { font-family: var(--font-anthropic-sans); }
       <button type="button" data-stage="se">Stage E · Universality</button>
     </div>
     <div class="se-stage-body">
-      <div class="se-card" data-stage-panel="s0">
-        <p class="se-tag">Stage 0 · before any bench work</p>
-        <p class="se-card-title">Scorecard, fixed in writing</p>
-        <p class="se-card-sub">Species panel, six separate metrics and reporters, pre-registered. The power simulation belongs here, not at Stage E — it is what sizes the greenhouse and culture room for the whole project.</p>
-        <p class="se-gate"><i></i>Gate: pre-registered</p>
-      </div>
-      <div class="se-card" data-stage-panel="sa" hidden>
-        <p class="se-tag">Stage A · months 1 to 10</p>
-        <p class="se-card-title">Chassis coronation: an elimination tournament</p>
-        <ul class="se-list">
-          <li><b>Round 1, dry, 3 months.</b> 350+ assemblies down to 24 candidates, sampled across biovars 1, 2 and 3 plus Ensifer and Ochrobactrum. Scored on vir allele divergence, EF-Tu epitope, tzs status, native resistance, restriction systems.</li>
-          <li><b>Round 2, wet, 5 months.</b> All 24, still armed, across the 8-species panel. Delivery and necrosis scored blind. Randomised blocks by plate and day, 6 replicates, 3 independent runs — about 1,000 data points.</li>
-          <li><b>Round 3, head to head, 2 months.</b> Top 6 strains, expanded replication, delivery kinetics, tractability pilot. A strain that wins but resists electroporation and conjugation is eliminated here.</li>
-        </ul>
-        <p class="se-card-sub">The chassis choice is irreversible, so it gets a tournament rather than a screen.</p>
-        <p class="se-gate"><i></i>Gate: one chassis crowned, plus one designated backup carried in parallel</p>
-      </div>
-      <div class="se-card" data-stage-panel="sb" hidden>
-        <p class="se-tag">Stage B · months 10 to 30</p>
-        <p class="se-card-title">The build ladder: order is load-bearing</p>
-        <p class="se-card-sub">Disarm, landing pad, <em>thyA</em>, modules, <em>recA</em> — in that order, resequenced at each step.</p>
-        <div class="se-callout">
-          <p class="se-p">This is the stage everything else depends on, and the one that can fail quietly. <b>Chapter 04 covers it in full</b> — what each rung does, why it is in that position, which tool does it and what the fallback is.</p>
+
+      <div data-stage-panel="s0">
+        <div class="se-card">
+          <div class="se-ms-head">
+            <h3>Stage 0 — Scorecard</h3>
+            <span class="se-ms-when">before any bench work</span>
+          </div>
+          <dl class="se-method">
+            <dt>Does</dt>
+            <dd>Fixes the species panel, six metrics and their reporters, the 2&times; minimum detectable effect, and the tiering thresholds &mdash; in writing, before anything is run.</dd>
+            <dt>Methods</dt>
+            <dd>Pre-registration of endpoints and analysis. Power simulation in R and Python: negative binomial counts, <code>glmmTMB</code> <code>nbinom2</code>, composite decision rule applied to each simulated study.</dd>
+            <dt>Measures</dt>
+            <dd>Required runs per arm and explants per arm per run, by baseline rate and effect size. This is what sizes the greenhouse and culture room for all four years, which is why it belongs here and not at Stage E.</dd>
+            <dt>Gate</dt>
+            <dd>Pre-registered, and the written SOP drafted before Stage A round 2.</dd>
+          </dl>
         </div>
-        <p class="se-gate"><i></i>Gate: clean genome per version</p>
       </div>
-      <div class="se-card" data-stage-panel="sc" hidden>
-        <p class="se-tag">Stage C · months 18 to 34</p>
-        <p class="se-card-title">Five module classes, stacked by design of experiments</p>
-        <p class="se-card-sub"><b>Why a factorial, not one at a time.</b> A resolution-IV 2⁵ design is 16 strains instead of 32, and estimates all five main effects plus all ten two-factor interactions. The modules overlap mechanistically — nahG and the T3SS both suppress salicylate-linked defense — so one-at-a-time testing double-counts and cannot see antagonism.</p>
-        <div class="se-callout">
-          <p class="se-card-title">The constraint nobody plans for</p>
-          <p class="se-p">Five modules will exhaust the compatible replicons and antibiotics long before the biology runs out. Everything stable goes into the chromosome at pgl/picA or onto the disarmed vir plasmid, using recyclable markers — four cycles, which is exactly what the build needs with no margin.</p>
+
+      <div data-stage-panel="sa" hidden>
+        <div class="se-card">
+          <div class="se-ms-head">
+            <h3>Stage A — Tournament</h3>
+            <span class="se-ms-when">months 1&ndash;10</span>
+          </div>
+          <dl class="se-method">
+            <dt>Does</dt>
+            <dd>Narrows 350+ wild assemblies to one chassis plus a backup, in three rounds: dry screen (3 mo) &rarr; all 24 candidates wet, still armed, on the 8-species panel (5 mo) &rarr; top 6 head to head (2 mo). The chassis choice is irreversible, so it gets a tournament rather than a screen.</dd>
+            <dt>Measures</dt>
+            <dd>Transient delivery, necrosis, delivery kinetics, and whether the strain can actually be worked with.</dd>
+            <dt>Gate</dt>
+            <dd>One chassis crowned, one backup carried in parallel. A strain that wins but resists electroporation and conjugation is eliminated here.</dd>
+          </dl>
         </div>
-        <p class="se-gate"><i></i>Gate: 2× delivery, no added necrosis</p>
+
+        <div class="se-card" id="card-dry">
+          <p class="se-card-title">Round 1, dry &mdash; three tools, three different questions</p>
+          <p class="se-card-sub">All three run on the same hybrid assemblies (short reads for accuracy, long reads for structure). None of them alone picks a candidate; the shortlist comes from combining their answers.</p>
+          <div class="se-chain">
+            <div class="se-tool">
+              <code>FastANI</code>
+              <p class="se-tool-q"><b>How related are these strains?</b> Whole-genome average nucleotide identity, every strain against every other.</p>
+              <p class="se-tool-out">&rarr; Collapses near-duplicates, so 350+ genomes become a set of genuinely distinct lineages.</p>
+            </div>
+            <span class="se-chain-arrow" aria-hidden="true">+</span>
+            <div class="se-tool">
+              <code>Panaroo</code>
+              <p class="se-tool-q"><b>Which genes does each one carry?</b> Pangenome build, giving core and accessory gene presence or absence per strain.</p>
+              <p class="se-tool-out">&rarr; This is where the five scoring criteria below are actually read off.</p>
+            </div>
+            <span class="se-chain-arrow" aria-hidden="true">+</span>
+            <div class="se-tool">
+              <code>IQ-TREE</code>
+              <p class="se-tool-q"><b>How are they related in depth?</b> Maximum-likelihood phylogeny from the core genes.</p>
+              <p class="se-tool-out">&rarr; Forces the 24 to spread across biovars and Ti/Ri clades instead of clustering in one corner.</p>
+            </div>
+            <span class="se-chain-arrow" aria-hidden="true">=</span>
+            <div class="se-chain-step" data-h1="core">
+              <p class="se-chain-count">24</p>
+              <p class="se-chain-name">candidates, diverse by construction</p>
+              <p class="se-chain-assay">Into round 2, still armed</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="se-card" id="card-criteria">
+          <p class="se-card-title">The five scoring criteria each predict a later constraint</p>
+          <p class="se-card-sub">This is why the dry screen is worth three months: each criterion is a cheap genomic proxy for an expensive problem in Stage B, C, D or E.</p>
+          <dl class="se-crit">
+            <dt>vir allele divergence</dt>
+            <dd>Novel <em>vir</em> alleles are the raw material for a different host range. &rarr; <b>Predicts</b> whether the strain brings anything the lab strains do not.</dd>
+            <dt>EF-Tu epitope</dt>
+            <dd>The elf18 stretch of EF-Tu is what the plant receptor EFR detects. A divergent epitope means less PAMP recognition. &rarr; <b>Predicts</b> step 3 of the mechanism chain, defense suppression, for free.</dd>
+            <dt><em>tzs</em> status</dt>
+            <dd><em>tzs</em> makes trans-zeatin, a cytokinin, so it shifts the hormone balance at the infection site. &rarr; <b>Predicts</b> interaction with the Stage D morphogens.</dd>
+            <dt>native resistance</dt>
+            <dd>Which antibiotics remain usable for selection in this strain. &rarr; <b>Predicts</b> the Stage C marker budget directly. Four recycling cycles is already no margin.</dd>
+            <dt>restriction systems</dt>
+            <dd>Whether the bacterium will accept introduced DNA at all. &rarr; <b>Predicts</b> whether Stage B is even possible, which is why the round 3 tractability pilot exists as a backstop.</dd>
+          </dl>
+        </div>
+
+        <div class="se-card" id="card-assays">
+          <p class="se-card-title">Round 2, wet &mdash; four readouts on two axes</p>
+          <p class="se-card-sub">Every candidate is delivered the same way, by agroinfiltration. The assays then split by <em>what</em> they measure and <em>whether the tissue survives being measured</em>. That second axis is the reason a cooled sCMOS camera is on the must-own list.</p>
+          <div class="se-matrix">
+            <p class="se-mx-head"></p>
+            <p class="se-mx-head">Delivery &mdash; did the T-DNA get in and express?</p>
+            <p class="se-mx-head">Damage &mdash; at what cost to the tissue?</p>
+
+            <p class="se-mx-side">Endpoint<small>tissue consumed</small></p>
+            <p><b>GUS</b> histochemical &mdash; <em>where</em> expression happened, as blue staining.<br><b>MUG</b> fluorometric &mdash; <em>how much</em>, as a number.</p>
+            <p><b>DAB</b> &mdash; reactive oxygen burst.<br><b>Aniline blue</b> &mdash; callose deposition and cell death.</p>
+
+            <p class="se-mx-side">Time-course<small>tissue survives</small></p>
+            <p><b>Autoluminescence</b> on a cooled sCMOS camera in a light-tight box &mdash; the same leaf imaged repeatedly, giving delivery <em>kinetics</em> rather than one endpoint.</p>
+            <p><em>Same images.</em> Because the plant is not destroyed, onset of damage and onset of expression are observed in one tissue, so the two cannot be confounded by using different plants.</p>
+          </div>
+          <p class="se-card-sub">Round 3 adds a <b>tractability pilot</b> &mdash; electroporation and conjugation. It asks a different question from all four above: not &ldquo;does this strain deliver well?&rdquo; but &ldquo;can we engineer it in Stage B?&rdquo; A strain can win round 2 and still be eliminated here.</p>
+        </div>
+
+        <div class="se-card" id="card-blocks">
+          <p class="se-card-title">Round 2 design &mdash; where ~1,000 data points come from</p>
+          <div class="se-calc">
+            <span class="se-calc-term"><b>24</b><span>candidates</span></span>
+            <span class="se-calc-op">&times;</span>
+            <span class="se-calc-term"><b>8</b><span>species</span></span>
+            <span class="se-calc-op">&times;</span>
+            <span class="se-calc-term"><b>6</b><span>replicates</span></span>
+            <span class="se-calc-op">=</span>
+            <span class="se-calc-term se-total"><b>1,152</b><span>observations</span></span>
+          </div>
+          <dl class="se-method">
+            <dt>Blocking</dt>
+            <dd>Randomised blocks by <b>plate</b> and by <b>day</b>, with the 6 replicates spread across <b>3 independent runs</b>. Plate and day are the nuisance factors that would otherwise masquerade as strain differences &mdash; the same run-to-run variability that chapter 05 shows dominates Stage E.</dd>
+            <dt>Blinding</dt>
+            <dd>Delivery and necrosis scored blind to strain identity. Necrosis scoring is subjective, so this is load-bearing rather than ceremonial.</dd>
+            <dt>Arithmetic note</dt>
+            <dd>1,152 is the reading that matches the deck's &ldquo;about 1,000&rdquo;: 6 replicates <em>in total</em>, two per run. Six replicates <em>per run</em> would give 3,456. Worth settling in writing at Stage 0, since it changes the Stage A budget threefold.</dd>
+          </dl>
+        </div>
       </div>
-      <div class="se-card" data-stage-panel="sd" hidden>
-        <p class="se-tag">Stage D · months 24 to 40, in parallel</p>
-        <p class="se-card-title">Regeneration is a separate bottleneck</p>
-        <ul class="se-list">
-          <li><b>Morphogen set, carried on the T-DNA.</b> WUS2 and BBM, a GRF-GIF chimera, ipt, and inducible WOX5 — which lifted apple regeneration from about 2% to 20%.</li>
-          <li><b>The novel sub-aim: rol genes as morphogens.</b> Ri rol genes in a disarmed background, flanked for recombinase excision, so the trait stays and the morphogens leave.</li>
-          <li><b>Three delivery routes.</b> Cut-dip-budding where mature root tissue regenerates; hairy-root-to-shoot for citrus and kiwifruit; culture otherwise.</li>
-        </ul>
-        <div class="se-callout">
-          <p class="se-p"><b>Mandatory control:</b> empty vector carrying rol genes but no trait gene, in every species. rol effects on development are strong enough to be misread as transgene phenotype.</p>
+
+      <div data-stage-panel="sb" hidden>
+        <div class="se-card">
+          <div class="se-ms-head">
+            <h3>Stage B — Build ladder</h3>
+            <span class="se-ms-when">months 10&ndash;30 &middot; the expensive stage</span>
+          </div>
+          <dl class="se-method">
+            <dt>Does</dt>
+            <dd>Converts the wild winner into a working chassis in a fixed order: disarm &rarr; landing pad &rarr; <em>thyA</em> &rarr; modules &rarr; <em>recA</em>.</dd>
+            <dt>Methods</dt>
+            <dd>Target-AID base editing with <em>sacB</em> eviction on sucrose. INTEGRATE (Tn6677 transposase) with Cre/loxP. Rhizobial recombineering. Resequencing at every rung: in-house nanopore for plasmid and excision checks, <code>breseq</code> variant calling.</dd>
+            <dt>Measures</dt>
+            <dd>Off-target load per version, border structure by targeted long reads, and a clean genome per rung.</dd>
+            <dt>Gate</dt>
+            <dd>Clean genome per version. <b>Why every rung and not just the last:</b> base editing in Agrobacterium has shown 17 to 60 off-target sites per campaign, some in coding sequence, and five campaigns on one lineage compounds.</dd>
+          </dl>
+          <div class="se-callout">
+            <p class="se-p">This is the stage everything else depends on, and the one that can fail quietly. <b>Chapter 04 is devoted to it</b> &mdash; an interactive build, what each rung does, why it sits in that position, which tool does it and what the fallback is.</p>
+          </div>
         </div>
-        <p class="se-card-sub">This is the one place species-specificity is acceptable under H1 — the T-DNA is cargo, not chassis.</p>
-        <p class="se-gate"><i></i>Gate: fertile, normal T1 plants</p>
       </div>
-      <div class="se-card" data-stage-panel="se" hidden>
-        <p class="se-tag">Stage E · months 36 to 46</p>
-        <p class="se-card-title">The universality test, pre-specified</p>
-        <p class="se-card-sub"><b>Universality index:</b> the fraction of panel species in which the chassis is non-inferior to that species' best available benchmark, at a declared 20% margin. Success — index 1.0 with superiority in 6 or more of 8. Partial — 0.75 or better with superiority in 4 or more. Pivot trigger — below 0.5, the interaction dataset becomes the primary result.</p>
-        <p class="se-card-sub"><b>Benchmarks, named in advance:</b> EHA105, AGL-1, LBA4404 with ternary helper, K599, AS109, 1D1416 — whichever is genuinely best for each species, run contemporaneously, never against historical data.</p>
-        <p class="se-card-sub"><b>Design requirements:</b> strains coded and blinded to the scorer. Two sites, two operators, reciprocal exchange written into the collaboration. Negative binomial mixed models, not ANOVA on percentages.</p>
-        <div class="se-callout se-good">
-          <p class="se-p">Declaring the pivot trigger in advance is what makes this honest rather than a search for a favourable framing afterwards.</p>
+
+      <div data-stage-panel="sc" hidden>
+        <div class="se-card">
+          <div class="se-ms-head">
+            <h3>Stage C — Stacking</h3>
+            <span class="se-ms-when">months 18&ndash;34</span>
+          </div>
+          <dl class="se-method">
+            <dt>Does</dt>
+            <dd>Combines five module classes as 16 strains &mdash; not 32, and not one at a time.</dd>
+            <dt>Why a factorial</dt>
+            <dd>A resolution-IV 2&#8309; design estimates all five main effects plus all ten two-factor interactions. The modules overlap mechanistically &mdash; <em>nahG</em> and the T3SS both suppress salicylate-linked defense &mdash; so one-at-a-time testing double-counts and cannot see antagonism.</dd>
+            <dt>Methods</dt>
+            <dd>GAANTRY stacking with recyclable markers; Golden Gate assembly. Everything stable goes into the chromosome at <em>pgl</em>/<em>picA</em> or onto the disarmed vir plasmid.</dd>
+            <dt>Measures</dt>
+            <dd>Characterisation by RT-qPCR of vir induction, immunoblot for T3SS secretion, ddPCR copy number.</dd>
+            <dt>Analysis</dt>
+            <dd>Negative binomial mixed models, never ANOVA on percentages. The module&times;species interaction term here is the reserve dataset if H1 fails.</dd>
+            <dt>Gate</dt>
+            <dd>2&times; delivery, no added necrosis. <b>The constraint nobody plans for:</b> five modules exhaust the compatible replicons and antibiotics long before the biology runs out. Four marker-recycling cycles is exactly what the build needs, with no margin.</dd>
+          </dl>
         </div>
-        <p class="se-gate"><i></i>Gate: universality index</p>
+      </div>
+
+      <div data-stage-panel="sd" hidden>
+        <div class="se-card">
+          <div class="se-ms-head">
+            <h3>Stage D — Regeneration</h3>
+            <span class="se-ms-when">months 24&ndash;40 &middot; parallel to B and C</span>
+          </div>
+          <dl class="se-method">
+            <dt>Does</dt>
+            <dd>Solves the other half of the problem &mdash; getting a plant back &mdash; on the T-DNA rather than in the chassis. Regeneration is a separate bottleneck from delivery.</dd>
+            <dt>Methods</dt>
+            <dd>Morphogen set: WUS2 and BBM, a GRF-GIF chimera, <em>ipt</em>, inducible WOX5. Novel sub-aim: Ri <em>rol</em> genes in a disarmed background, flanked for recombinase excision, so the trait stays and the morphogens leave. Three routes by species &mdash; cut-dip-budding where mature root tissue regenerates, hairy-root-to-shoot for citrus and kiwifruit, culture otherwise.</dd>
+            <dt>Measures</dt>
+            <dd>Shoot regeneration rate, excision efficiency, T1 segregation, fertility and morphology.</dd>
+            <dt>Controls</dt>
+            <dd><b>Mandatory in every species:</b> empty vector carrying <em>rol</em> genes but no trait gene. <em>rol</em> effects on development are strong enough to be misread as transgene phenotype.</dd>
+            <dt>Gate</dt>
+            <dd>Fertile, normal T1 plants. This is the one place species-specificity is acceptable under H1 &mdash; the T-DNA is cargo, not chassis.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div data-stage-panel="se" hidden>
+        <div class="se-card">
+          <div class="se-ms-head">
+            <h3>Stage E — Universality</h3>
+            <span class="se-ms-when">months 36&ndash;46 &middot; the test of H1</span>
+          </div>
+          <dl class="se-method">
+            <dt>Does</dt>
+            <dd>Runs the finished chassis against each species' best available benchmark, contemporaneously, blind.</dd>
+            <dt>Design</dt>
+            <dd><b>Paired within every run</b> &mdash; chassis and benchmark on the same explant lot, same day, same operator. <b>12 runs per arm</b>, as two sites &times; six or three sites &times; four. Run CV driven to 0.4 or below by written SOP on explant lot, bacterial OD, acetosyringone batch and timing. Strains coded and blinded to the scorer; reciprocal site exchange written into the collaboration.</dd>
+            <dt>Benchmarks</dt>
+            <dd>Named in advance: EHA105, AGL-1, LBA4404 with ternary helper, K599, AS109, 1D1416 &mdash; whichever is genuinely best per species. Never against historical data.</dd>
+            <dt>Measures</dt>
+            <dd>Stable, single-copy, fertile events per explant. Analysed as <code>glmmTMB(events ~ species * arm + (1 | species:unit) + offset(log(explants)), family = nbinom2)</code>, with the eight species contrasts extracted by <code>emmeans</code>.</dd>
+            <dt>Decision</dt>
+            <dd>Universality index = fraction of species where the chassis is non-inferior at a 20% margin. Success: 1.0 with superiority in 6+ of 8. Partial: 0.75+ with superiority in 4+. Pivot: below 0.5, the interaction dataset becomes the primary result.</dd>
+            <dt>Gate</dt>
+            <dd>Universality index, declared before the data exists.</dd>
+          </dl>
+          <div class="se-callout se-good">
+            <p class="se-p">Declaring the pivot trigger in advance is what makes this honest rather than a search for a favourable framing afterwards.</p>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -761,8 +916,6 @@ svg text { font-family: var(--font-anthropic-sans); }
         <span><i style="background: var(--cds-chart-muted)"></i>Rest of the DNA</span>
         <span>Point at any coloured band to name it.</span>
       </p>
-      <p class="se-card-sub">Below: the same five rungs as a flat map of each DNA molecule, if you prefer to read positions directly.</p>
-      <div class="se-chart dash-skeleton" id="chart-genome" data-draw="genome" style="min-height: 250px"></div>
 
       <div class="se-nav">
         <button type="button" id="builder-prev">← Back</button>
@@ -862,96 +1015,6 @@ svg text { font-family: var(--font-anthropic-sans); }
       <div class="se-chart dash-skeleton" id="chart-wrong" data-draw="wrongorder" style="min-height: 150px"></div>
     </div>
 
-    <details class="se-foot" id="ladder-summary">
-      <summary>All five rungs on one page, for printing or handing over</summary>
-    <ol class="se-ladder" style="margin-top: var(--cds-gap-md)">
-      <li class="se-rung" data-key="true">
-        <p class="se-rung-n">1</p>
-        <div class="se-rung-body">
-          <p class="se-rung-name">Disarm <span>· remove the tumour genes</span></p>
-          <dl class="se-method">
-            <dt>How</dt>
-            <dd>Write premature stop codons into the oncogenes, or delete the T-DNA region outright. In a binary setup the whole T-DNA, borders included, comes out, and cargo rides on its own plasmid.</dd>
-            <dt>Why</dt>
-            <dd>The tumour genes are the only part that causes disease. The <em>vir</em> machine is what you are actually buying, and it keeps working once the cargo is gone.</dd>
-            <dt>Tools</dt>
-            <dd>Target-AID base editor for the stop codons; homologous recombination / allelic exchange for whole-region deletion.</dd>
-            <dt>Backup</dt>
-            <dd>If this strain resists editing, switch to the backup chassis Stage A crowned in parallel — which is exactly why a backup is carried.</dd>
-          </dl>
-        </div>
-      </li>
-
-      <li class="se-rung">
-        <p class="se-rung-n">2</p>
-        <div class="se-rung-body">
-          <p class="se-rung-name">Landing pad <span>· install an address</span></p>
-          <dl class="se-method">
-            <dt>How</dt>
-            <dd>Insert recombinase recognition sites at a chosen neutral locus — <em>pgl</em> or <em>picA</em> on the chromosome, or onto the now-empty vir plasmid.</dd>
-            <dt>Why</dt>
-            <dd>Everything added later then goes to one known place, at known copy number, instead of landing somewhere random and breaking a gene you needed. It also makes each version comparable to the last.</dd>
-            <dt>Tools</dt>
-            <dd>INTEGRATE (Tn6677 CRISPR-associated transposase) — RNA-guided insertion that needs no double-strand break — with Cre/loxP for later excision.</dd>
-            <dt>Backup</dt>
-            <dd>Rhizobial recombineering at the same locus. If chromosomal insertion is poorly tolerated, put the pad on the disarmed vir plasmid instead.</dd>
-          </dl>
-        </div>
-      </li>
-
-      <li class="se-rung">
-        <p class="se-rung-n">3</p>
-        <div class="se-rung-body">
-          <p class="se-rung-name">Knock out <em>thyA</em> <span>· make it dependent on us</span></p>
-          <dl class="se-method">
-            <dt>How</dt>
-            <dd>Base-edit a premature stop into <em>thyA</em>, the gene for thymidylate synthase. The strain can then only grow if thymidine is supplied in the medium.</dd>
-            <dt>Why</dt>
-            <dd>Two reasons, both practical. <b>Containment:</b> a strain that cannot make a DNA building block does not persist outside the lab. <b>Workflow:</b> it stops the bacteria overgrowing the plant tissue, which removes the explant washing step.</dd>
-            <dt>Tools</dt>
-            <dd>Target-AID, with <em>sacB</em> eviction — growth on sucrose kills any cell still carrying the editing plasmid, so the plasmid removes itself.</dd>
-            <dt>Backup</dt>
-            <dd>Thymidine supplementation in all media if the auxotrophy slows growth more than expected; or defer this rung until after the modules are in.</dd>
-          </dl>
-        </div>
-      </li>
-
-      <li class="se-rung">
-        <p class="se-rung-n">4</p>
-        <div class="se-rung-body">
-          <p class="se-rung-name">Install the modules <span>· the five enhancing classes</span></p>
-          <dl class="se-method">
-            <dt>How</dt>
-            <dd>Iterative insertion into the landing pad, recycling the selection marker each cycle so the same two antibiotics serve every round.</dd>
-            <dt>Why</dt>
-            <dd>Five module classes would otherwise need five markers, and the compatible replicons and antibiotics run out long before the biology does. Four recycling cycles is exactly what the build needs, with no margin.</dd>
-            <dt>Tools</dt>
-            <dd>GAANTRY recombinase stacking — demonstrated to ten cargoes and a 28.5 kb T-DNA — with Golden Gate for assembling each cassette.</dd>
-            <dt>Backup</dt>
-            <dd>Split the load between the chromosome and the disarmed vir plasmid. If markers still run out, drop the weakest module class — Stage C's factorial ranks them, so that decision is made on data.</dd>
-          </dl>
-        </div>
-      </li>
-
-      <li class="se-rung" data-key="true">
-        <p class="se-rung-n">5</p>
-        <div class="se-rung-body">
-          <p class="se-rung-name">Knock out <em>recA</em> <span>· lock the genome, and do it last</span></p>
-          <dl class="se-method">
-            <dt>How</dt>
-            <dd>Base-edit a premature stop into <em>recA</em>, the central gene for homologous recombination.</dd>
-            <dt>Why</dt>
-            <dd>You have just installed five cassettes that share repeated sequence, and repeats recombine with each other and delete themselves. A <em>recA</em>-deficient cell tolerates homologous repeats without rearranging or deleting them, so the construct you built is the construct that stays.</dd>
-            <dt>Tools</dt>
-            <dd>Target-AID. A nonsense edit, not a deletion, so no double-strand break is needed.</dd>
-            <dt>Backup</dt>
-            <dd>The fitness cost of losing <em>recA</em> is strain-dependent — reported in K599 but not in Chry5 — and the chassis is not chosen until Stage A ends. If the winner pays too much, leave <em>recA</em> intact and instead design the cassettes to share as little sequence as possible.</dd>
-          </dl>
-          <p class="se-rung-order"><b>Why this rung is last:</b> every earlier rung is built <em>using</em> homologous recombination. A <em>recA</em> knockout has been shown to suppress targeted <em>thyA</em> deletion by that route. Knock it out first and you cannot build the rest of the ladder.</p>
-        </div>
-      </li>
-    </ol>
-    </details>
 
     <div class="se-card" id="card-nocut">
       <p class="se-card-title">How a gene gets switched off — and why we never cut the DNA</p>
@@ -1033,6 +1096,18 @@ svg text { font-family: var(--font-anthropic-sans); }
         <div class="se-chart dash-skeleton" id="chart-binds" data-draw="binds" data-source="which_binds"></div>
       </div>
     </div>
+    <details class="se-foot" id="notes">
+      <summary>How the power numbers were made</summary>
+      <dl>
+        <dt>Simulations</dt><dd>Monte Carlo runs of power_sim.py (20,000 studies per cell), power_sim2.py and power_sim3.py (4,000 to 8,000 per cell), plus stageE_power_glmmTMB.R (500 studies). Counts of transgenic events follow a negative binomial: Poisson events with a gamma-distributed run effect.</dd>
+        <dt>Power</dt><dd>The share of simulated studies meeting the success rule when the chassis' true improvement was the stated effect.</dd>
+        <dt>Full rule</dt><dd>Non-inferior at a 20% margin in all 8 species, and superior in at least 6 of 8, Holm-corrected, one-sided alpha 0.05.</dd>
+        <dt>Revised rule</dt><dd>Non-inferior in all 8 species, with superiority tested once by random-effects meta-analysis pooled across species.</dd>
+        <dt>Run CV</dt><dd>Coefficient of variation of the transformation rate between independent runs — day, explant lot, operator, site.</dd>
+        <dt>R model</dt><dd>glmmTMB(events ~ arm + (1 | unit) + offset(log(explants)), family = nbinom2) per species, then the same Holm and non-inferiority tests. R emitted 50 or more fitting warnings; no fit failed. Raise to 2,000 or more studies for a final proposal figure.</dd>
+        <dt>Not measured data</dt><dd>Every figure here is simulation output used to size the experiment. No bench work has been done.</dd>
+      </dl>
+    </details>
   </section>
 
   <!-- 05 ------------------------------------------------------------------ -->
@@ -1173,7 +1248,7 @@ svg text { font-family: var(--font-anthropic-sans); }
       <div class="se-card">
         <p class="se-card-title">The one real cost</p>
         <p class="se-num se-warn">12 <span style="font-size:55%; color:var(--color-fg-muted)">runs / arm</span></p>
-        <p class="se-card-sub">Two sites × six, or three sites × four. Everything else on the ask is cheap or free. Full method detail is in chapter 08.</p>
+        <p class="se-card-sub">Two sites × six, or three sites × four. Everything else on the ask is cheap or free. Full method detail sits under each stage in chapter 03.</p>
       </div>
       <div class="se-card">
         <div class="se-callout">
@@ -1182,240 +1257,14 @@ svg text { font-family: var(--font-anthropic-sans); }
         </div>
       </div>
     </div>
-    <details class="se-foot" id="notes">
-      <summary>How the power numbers were made</summary>
-      <dl>
-        <dt>Simulations</dt><dd>Monte Carlo runs of power_sim.py (20,000 studies per cell), power_sim2.py and power_sim3.py (4,000 to 8,000 per cell), plus stageE_power_glmmTMB.R (500 studies). Counts of transgenic events follow a negative binomial: Poisson events with a gamma-distributed run effect.</dd>
-        <dt>Power</dt><dd>The share of simulated studies meeting the success rule when the chassis' true improvement was the stated effect.</dd>
-        <dt>Full rule</dt><dd>Non-inferior at a 20% margin in all 8 species, and superior in at least 6 of 8, Holm-corrected, one-sided alpha 0.05.</dd>
-        <dt>Revised rule</dt><dd>Non-inferior in all 8 species, with superiority tested once by random-effects meta-analysis pooled across species.</dd>
-        <dt>Run CV</dt><dd>Coefficient of variation of the transformation rate between independent runs — day, explant lot, operator, site.</dd>
-        <dt>R model</dt><dd>glmmTMB(events ~ arm + (1 | unit) + offset(log(explants)), family = nbinom2) per species, then the same Holm and non-inferiority tests. R emitted 50 or more fitting warnings; no fit failed. Raise to 2,000 or more studies for a final proposal figure.</dd>
-        <dt>Not measured data</dt><dd>Every figure here is simulation output used to size the experiment. No bench work has been done.</dd>
-      </dl>
-    </details>
   </section>
 
   <!-- 07 ------------------------------------------------------------------ -->
-  <section class="se-chapter" id="ch-methods" hidden>
-    <div class="se-claim">
-      <p class="se-step">Chapter 08 · methods sheet</p>
-      <h2 class="se-h2">How the work actually gets done</h2>
-      <p class="se-lede">One card per stage: what happens, the exact methods, what gets measured, what it has to clear to continue. This is the bench-level version of the pipeline.</p>
-    </div>
-
-    <div class="se-card">
-      <div class="se-ms-head">
-        <h3>Stage 0 — Scorecard</h3>
-        <span class="se-ms-when">before any bench work</span>
-      </div>
-      <dl class="se-method">
-        <dt>Does</dt>
-        <dd>Fixes the species panel, six metrics and their reporters, the 2× minimum detectable effect, and the tiering thresholds — in writing, before anything is run.</dd>
-        <dt>Methods</dt>
-        <dd>Pre-registration of endpoints and analysis. Power simulation in R and Python: negative binomial counts, <code>glmmTMB</code> <code>nbinom2</code>, composite decision rule applied to each simulated study.</dd>
-        <dt>Measures</dt>
-        <dd>Required runs per arm and explants per arm per run, by baseline rate and effect size. This is what sizes the greenhouse and culture room for all four years.</dd>
-        <dt>Gate</dt>
-        <dd>Pre-registered, and the written SOP drafted before Stage A round 2.</dd>
-      </dl>
-    </div>
-
-    <div class="se-card">
-      <div class="se-ms-head">
-        <h3>Stage A — Tournament</h3>
-        <span class="se-ms-when">months 1–10</span>
-      </div>
-      <dl class="se-method">
-        <dt>Does</dt>
-        <dd>Narrows 350+ wild assemblies to one chassis plus a backup, in three rounds: dry screen (3 mo) → all 24 candidates wet, still armed, on the 8-species panel (5 mo) → top 6 head to head (2 mo).</dd>
-        <dt>Measures</dt>
-        <dd>Transient delivery, necrosis, delivery kinetics, and whether the strain can actually be worked with.</dd>
-        <dt>Gate</dt>
-        <dd>One chassis crowned, one backup carried in parallel. A strain that wins but resists electroporation and conjugation is eliminated here.</dd>
-      </dl>
-    </div>
-
-    <div class="se-card" id="card-dry">
-      <p class="se-card-title">Round 1, dry — three tools, three different questions</p>
-      <p class="se-card-sub">All three run on the same hybrid assemblies (short reads for accuracy, long reads for structure). None of them alone picks a candidate; the shortlist comes from combining their answers.</p>
-      <div class="se-chain">
-        <div class="se-tool">
-          <code>FastANI</code>
-          <p class="se-tool-q"><b>How related are these strains?</b> Whole-genome average nucleotide identity, every strain against every other.</p>
-          <p class="se-tool-out">→ Collapses near-duplicates, so 350+ genomes become a set of genuinely distinct lineages.</p>
-        </div>
-        <span class="se-chain-arrow" aria-hidden="true">+</span>
-        <div class="se-tool">
-          <code>Panaroo</code>
-          <p class="se-tool-q"><b>Which genes does each one carry?</b> Pangenome build, giving core and accessory gene presence or absence per strain.</p>
-          <p class="se-tool-out">→ This is where the five scoring criteria below are actually read off.</p>
-        </div>
-        <span class="se-chain-arrow" aria-hidden="true">+</span>
-        <div class="se-tool">
-          <code>IQ-TREE</code>
-          <p class="se-tool-q"><b>How are they related in depth?</b> Maximum-likelihood phylogeny from the core genes.</p>
-          <p class="se-tool-out">→ Forces the 24 to spread across biovars and Ti/Ri clades instead of clustering in one corner.</p>
-        </div>
-        <span class="se-chain-arrow" aria-hidden="true">=</span>
-        <div class="se-chain-step" data-h1="core">
-          <p class="se-chain-count">24</p>
-          <p class="se-chain-name">candidates, diverse by construction</p>
-          <p class="se-chain-assay">Into round 2, still armed</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="se-card" id="card-criteria">
-      <p class="se-card-title">The five scoring criteria each predict a later constraint</p>
-      <p class="se-card-sub">This is why the dry screen is worth three months: each criterion is a cheap genomic proxy for an expensive problem in Stage B, C, D or E.</p>
-      <dl class="se-crit">
-        <dt>vir allele divergence</dt>
-        <dd>Novel <em>vir</em> alleles are the raw material for a different host range. → <b>Predicts</b> whether the strain brings anything the lab strains do not.</dd>
-        <dt>EF-Tu epitope</dt>
-        <dd>The elf18 stretch of EF-Tu is what the plant receptor EFR detects. A divergent epitope means less PAMP recognition. → <b>Predicts</b> step 3 of the mechanism chain, defense suppression, for free.</dd>
-        <dt><em>tzs</em> status</dt>
-        <dd><em>tzs</em> makes trans-zeatin, a cytokinin, so it shifts the hormone balance at the infection site. → <b>Predicts</b> interaction with the Stage D morphogens.</dd>
-        <dt>native resistance</dt>
-        <dd>Which antibiotics remain usable for selection in this strain. → <b>Predicts</b> the Stage C marker budget directly. Four recycling cycles is already no margin.</dd>
-        <dt>restriction systems</dt>
-        <dd>Whether the bacterium will accept introduced DNA at all. → <b>Predicts</b> whether Stage B is even possible, which is why the round 3 tractability pilot exists as a backstop.</dd>
-      </dl>
-    </div>
-
-    <div class="se-card" id="card-assays">
-      <p class="se-card-title">Round 2, wet — four readouts on two axes</p>
-      <p class="se-card-sub">Every candidate is delivered the same way, by agroinfiltration. The assays then split by <em>what</em> they measure and <em>whether the tissue survives being measured</em>. That second axis is the reason a cooled sCMOS camera is on the must-own list.</p>
-      <div class="se-matrix">
-        <p class="se-mx-head"></p>
-        <p class="se-mx-head">Delivery — did the T-DNA get in and express?</p>
-        <p class="se-mx-head">Damage — at what cost to the tissue?</p>
-
-        <p class="se-mx-side">Endpoint<small>tissue consumed</small></p>
-        <p><b>GUS</b> histochemical — <em>where</em> expression happened, as blue staining.<br><b>MUG</b> fluorometric — <em>how much</em>, as a number.</p>
-        <p><b>DAB</b> — reactive oxygen burst.<br><b>Aniline blue</b> — callose deposition and cell death.</p>
-
-        <p class="se-mx-side">Time-course<small>tissue survives</small></p>
-        <p><b>Autoluminescence</b> on a cooled sCMOS camera in a light-tight box — the same leaf imaged repeatedly, giving delivery <em>kinetics</em> rather than one endpoint.</p>
-        <p><em>Same images.</em> Because the plant is not destroyed, onset of damage and onset of expression are observed in one tissue, so the two cannot be confounded by using different plants.</p>
-      </div>
-      <p class="se-card-sub">Round 3 adds a <b>tractability pilot</b> — electroporation and conjugation. It asks a different question from all four above: not “does this strain deliver well?” but “can we engineer it in Stage B?” A strain can win round 2 and still be eliminated here.</p>
-    </div>
-
-    <div class="se-card" id="card-blocks">
-      <p class="se-card-title">Round 2 design — where ~1,000 data points come from</p>
-      <div class="se-calc">
-        <span class="se-calc-term"><b>24</b><span>candidates</span></span>
-        <span class="se-calc-op">×</span>
-        <span class="se-calc-term"><b>8</b><span>species</span></span>
-        <span class="se-calc-op">×</span>
-        <span class="se-calc-term"><b>6</b><span>replicates</span></span>
-        <span class="se-calc-op">=</span>
-        <span class="se-calc-term se-total"><b>1,152</b><span>observations</span></span>
-      </div>
-      <dl class="se-method">
-        <dt>Blocking</dt>
-        <dd>Randomised blocks by <b>plate</b> and by <b>day</b>, with the 6 replicates spread across <b>3 independent runs</b>. Plate and day are the nuisance factors that would otherwise masquerade as strain differences — the same run-to-run variability that chapter 05 shows dominates Stage E.</dd>
-        <dt>Blinding</dt>
-        <dd>Delivery and necrosis scored blind to strain identity. Necrosis scoring is subjective, so this is load-bearing rather than ceremonial.</dd>
-        <dt>Arithmetic note</dt>
-        <dd>1,152 is the reading that matches the deck's “about 1,000”: 6 replicates <em>in total</em>, two per run. Six replicates <em>per run</em> would give 3,456. Worth settling in writing at Stage 0, since it changes the Stage A budget threefold.</dd>
-      </dl>
-    </div>
-
-    <div class="se-card">
-      <div class="se-ms-head">
-        <h3>Stage B — Build ladder</h3>
-        <span class="se-ms-when">months 10–30 · the expensive stage</span>
-      </div>
-      <dl class="se-method">
-        <dt>Does</dt>
-        <dd>Converts the wild winner into a working chassis in a fixed order: disarm → landing pad → <em>thyA</em> → modules → <em>recA</em>.</dd>
-        <dt>Methods</dt>
-        <dd>Target-AID base editing with <em>sacB</em> eviction on sucrose. INTEGRATE (Tn6677 transposase) with Cre/loxP. Rhizobial recombineering. Resequencing at every rung: in-house nanopore for plasmid and excision checks, <code>breseq</code> variant calling.</dd>
-        <dt>Measures</dt>
-        <dd>Off-target load per version, border structure by targeted long reads, and a clean genome per rung.</dd>
-        <dt>Gate</dt>
-        <dd>Clean genome per version. <b>Why every rung and not just the last:</b> base editing in Agrobacterium has shown 17 to 60 off-target sites per campaign, some in coding sequence, and five campaigns on one lineage compounds.</dd>
-        <dt>Full detail</dt>
-        <dd>Chapter 04 — the rung-by-rung build ladder, with the reason for the order and a fallback tool for each step.</dd>
-      </dl>
-    </div>
-
-    <div class="se-card">
-      <div class="se-ms-head">
-        <h3>Stage C — Stacking</h3>
-        <span class="se-ms-when">months 18–34</span>
-      </div>
-      <dl class="se-method">
-        <dt>Does</dt>
-        <dd>Combines five module classes as 16 strains, not 32, and not one at a time.</dd>
-        <dt>Methods</dt>
-        <dd>Resolution-IV 2⁵ fractional factorial. GAANTRY stacking with recyclable markers; Golden Gate assembly. Everything stable goes into the chromosome at <em>pgl</em>/<em>picA</em> or onto the disarmed vir plasmid.</dd>
-        <dt>Measures</dt>
-        <dd>All five main effects plus all ten two-factor interactions. Characterisation by RT-qPCR of vir induction, immunoblot for T3SS secretion, ddPCR copy number.</dd>
-        <dt>Analysis</dt>
-        <dd>Negative binomial mixed models, never ANOVA on percentages. The module×species interaction term here is the reserve dataset if H1 fails.</dd>
-        <dt>Gate</dt>
-        <dd>2× delivery, no added necrosis. <b>The hidden constraint:</b> four marker-recycling cycles is exactly what the build needs, with no margin.</dd>
-      </dl>
-    </div>
-
-    <div class="se-card">
-      <div class="se-ms-head">
-        <h3>Stage D — Regeneration</h3>
-        <span class="se-ms-when">months 24–40 · parallel to B and C</span>
-      </div>
-      <dl class="se-method">
-        <dt>Does</dt>
-        <dd>Solves the other half of the problem — getting a plant back — on the T-DNA rather than in the chassis.</dd>
-        <dt>Methods</dt>
-        <dd>Morphogen set: WUS2 and BBM, a GRF-GIF chimera, <em>ipt</em>, inducible WOX5. Novel sub-aim: Ri <em>rol</em> genes in a disarmed background, flanked for recombinase excision, so the trait stays and the morphogens leave. Three routes by species — cut-dip-budding where mature root tissue regenerates, hairy-root-to-shoot for citrus and kiwifruit, culture otherwise.</dd>
-        <dt>Measures</dt>
-        <dd>Shoot regeneration rate, excision efficiency, T1 segregation, fertility and morphology.</dd>
-        <dt>Controls</dt>
-        <dd><b>Mandatory in every species:</b> empty vector carrying <em>rol</em> genes but no trait gene. <em>rol</em> effects on development are strong enough to be misread as transgene phenotype.</dd>
-        <dt>Gate</dt>
-        <dd>Fertile, normal T1 plants. This is the one place species-specificity is acceptable under H1 — the T-DNA is cargo, not chassis.</dd>
-      </dl>
-    </div>
-
-    <div class="se-card">
-      <div class="se-ms-head">
-        <h3>Stage E — Universality</h3>
-        <span class="se-ms-when">months 36–46 · the test of H1</span>
-      </div>
-      <dl class="se-method">
-        <dt>Does</dt>
-        <dd>Runs the finished chassis against each species' best available benchmark, contemporaneously, blind.</dd>
-        <dt>Design</dt>
-        <dd><b>Paired within every run</b> — chassis and benchmark on the same explant lot, same day, same operator. <b>12 runs per arm</b>, as two sites × six or three sites × four. Run CV driven to 0.4 or below by written SOP on explant lot, bacterial OD, acetosyringone batch and timing. Strains coded and blinded to the scorer; reciprocal site exchange written into the collaboration.</dd>
-        <dt>Benchmarks</dt>
-        <dd>Named in advance: EHA105, AGL-1, LBA4404 with ternary helper, K599, AS109, 1D1416 — whichever is genuinely best per species. Never against historical data.</dd>
-        <dt>Measures</dt>
-        <dd>Stable, single-copy, fertile events per explant. Analysed as <code>glmmTMB(events ~ species * arm + (1 | species:unit) + offset(log(explants)), family = nbinom2)</code>, with the eight species contrasts extracted by <code>emmeans</code>.</dd>
-        <dt>Decision</dt>
-        <dd>Universality index = fraction of species where the chassis is non-inferior at a 20% margin. Success: 1.0 with superiority in 6+ of 8. Partial: 0.75+ with superiority in 4+. Pivot: below 0.5, the interaction dataset becomes the primary result.</dd>
-        <dt>Gate</dt>
-        <dd>Universality index, declared before the data exists.</dd>
-      </dl>
-    </div>
-
-    <div class="se-card">
-      <p class="se-card-title">Starts now, not in year two</p>
-      <dl class="se-method">
-        <dt>Permits</dt>
-        <dd>IBC protocol covering armed strains, and APHIS scoping for a broad-host-range chassis carrying a heterologous T3SS. Lead times are months, and Stage A round 2 uses armed strains.</dd>
-        <dt>Capacity</dt>
-        <dd>Chambers with independent humidity control — 85–90% RH after infiltration changes the result. Tiered culture room. Greenhouse for woody T0 and T1.</dd>
-      </dl>
-    </div>
-  </section>
 
   <!-- 08 ------------------------------------------------------------------ -->
   <section class="se-chapter" id="ch-refs" hidden>
     <div class="se-claim">
-      <p class="se-step">Chapter 09 · references</p>
+      <p class="se-step">Chapter 08 · references</p>
       <h2 class="se-h2">Sources, by the claim each one carries</h2>
       <p class="se-lede">Grouped by the stage that depends on it. Each entry names the specific number or design decision it supports, so a question about any figure in this talk lands on one citation.</p>
     </div>
@@ -2303,84 +2152,6 @@ svg text { font-family: var(--font-anthropic-sans); }
     }
   });
 
-  dash.draw('genome', (host) => {
-    host.classList.remove('dash-skeleton');
-    const s = window.seBuild.step;
-    host.replaceChildren();
-    const wrap = el('div', 'se-genome');
-
-    // --- chromosome
-    const chr = replicon('Chromosome', s >= 2 ? 'pgl / picA locus now carries the landing pad' : null);
-    chr.row.append(feat('…', 'empty'));
-    if (s >= 4) {
-      chr.row.append(feat('⟦ landing pad', 'new'));
-      for (let i = 1; i <= 5; i++) chr.row.append(feat('module ' + i, 'module'));
-      chr.row.append(feat('⟧', 'new'));
-    } else if (s >= 2) {
-      chr.row.append(feat('⟦ landing pad — empty ⟧', s === 2 ? 'new' : null));
-    } else {
-      chr.row.append(feat('pgl / picA', 'empty'));
-    }
-    chr.row.append(feat('thyA', s >= 3 ? 'off' : null));
-    chr.row.append(feat('recA', s >= 5 ? 'off' : null));
-    chr.row.append(feat('…', 'empty'));
-    wrap.append(chr.box);
-
-    // --- Ti plasmid
-    const ti = replicon(s >= 1 ? 'Ti plasmid — disarmed, now a vir helper' : 'Ti plasmid — the weapon');
-    const td = el('div', 'se-tdna');
-    td.append(el('span', 'se-border', '▏border'));
-    if (s === 0) {
-      td.append(feat('auxin genes', 'bad'), feat('cytokinin gene', 'bad'), feat('opine synthesis', 'bad'));
-    } else {
-      td.append(feat('— emptied —', 'empty'));
-    }
-    td.append(el('span', 'se-border', 'border▕'));
-    ti.row.append(td);
-    ti.row.append(feat('vir machine', 'machine'));
-    wrap.append(ti.box);
-
-    // --- binary vector, appears once disarmed
-    const bv = replicon('Binary vector', 'your cargo, supplied separately');
-    bv.box.dataset.dim = s >= 1 ? 'false' : 'true';
-    const bt = el('div', 'se-tdna');
-    bt.append(el('span', 'se-border', '▏border'));
-    bt.append(feat(s >= 1 ? 'your gene of interest' : 'not present yet', s >= 1 ? (s === 1 ? 'new' : null) : 'empty'));
-    bt.append(el('span', 'se-border', 'border▕'));
-    bv.row.append(bt);
-    wrap.append(bv.box);
-
-    // --- status chips
-    const chips = el('div', 'se-chip-row');
-    const add = (t, st) => { const c = el('span', 'se-chip', t); if (st) c.dataset.s = st; chips.append(c); };
-    add(s >= 1 ? 'Causes no disease' : 'Causes crown gall', s >= 1 ? 'on' : 'warn');
-    add(s >= 2 ? 'Accepts parts at a known address' : 'No defined insertion site', s >= 2 ? 'on' : null);
-    add(s >= 3 ? 'Cannot grow without thymidine' : 'Grows anywhere', s >= 3 ? 'on' : null);
-    add(s >= 4 ? '5 modules installed' : 'No enhancing modules', s >= 4 ? 'on' : null);
-    add(s >= 5 ? 'Repeats locked, build stable' : 'Repeats can recombine out', s >= 5 ? 'on' : null);
-    wrap.append(chips);
-
-    // --- outcome in the plant
-    const out = el('div', 'se-outcome');
-    const head = el('p', 'se-oc-head');
-    const body = el('p');
-    if (s === 0) {
-      out.dataset.s = 'bad';
-      head.textContent = 'In the plant: a tumour';
-      body.textContent = 'The injected genes make the plant build a gall and feed the bacterium. Useful to the bacterium, useless to us.';
-    } else if (s < 5) {
-      out.dataset.s = 'good';
-      head.textContent = 'In the plant: a transgenic cell, no disease';
-      body.textContent = 'The vir machine reads only the borders, so it now delivers your gene instead of the tumour genes. Everything after this rung makes delivery better, not merely harmless.';
-    } else {
-      out.dataset.s = 'good';
-      head.textContent = 'Finished chassis — ready for Stage E';
-      body.textContent = 'Delivers DNA without disease, takes new parts at a known address, cannot survive without us, carries five modules, and holds them stably.';
-    }
-    out.append(head, body);
-    wrap.append(out);
-    host.append(wrap);
-  });
 
   dash.draw('builder_pos', (n) => {
     const s = window.seBuild.step;
@@ -2410,7 +2181,6 @@ svg text { font-family: var(--font-anthropic-sans); }
       if (prev) prev.disabled = s <= 0;
       if (next) next.disabled = s >= MAX;
       dash.draw('cell');
-      dash.draw('genome');
       dash.draw('builder_pos');
       dash.draw('rung_tag');
     }
@@ -2699,7 +2469,7 @@ svg text { font-family: var(--font-anthropic-sans); }
     ids.forEach((cid) => { const s = document.getElementById(cid); if (s) s.hidden = false; });
     document.querySelectorAll('[data-stage-panel]').forEach((p) => { p.hidden = false; });
     document.querySelectorAll('details').forEach((d) => { d.open = true; });
-    if (dash.draw) ['orig', 'binds', 'floor', 'runs', 'cv', 'paired', 'host', 'glmm', 'timeline', 'cell', 'genome', 'wrongorder', 'editcompare', 'offtarget'].forEach((n) => dash.draw(n));
+    if (dash.draw) ['orig', 'binds', 'floor', 'runs', 'cv', 'paired', 'host', 'glmm', 'timeline', 'cell', 'wrongorder', 'editcompare', 'offtarget'].forEach((n) => dash.draw(n));
   });
   window.addEventListener('afterprint', () => { if (printed) show(printed, false); });
 })();
