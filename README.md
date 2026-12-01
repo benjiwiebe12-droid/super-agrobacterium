@@ -140,3 +140,5 @@ improved plant transformation. *The Plant Journal* **121**: e70015.
 
 Full bibliography, with each entry tied to the specific number or design
 decision it supports, is chapter 08 of the site.
+
+- [PROMPTS.md](PROMPTS.md) — the instructions that built this, and what each one changed
